@@ -3,7 +3,7 @@
 > Reference material split out of `SKILL.md` (T-16) to keep the skill
 > dispatcher thin. Loaded on demand when a helper needs the full VRAM-guard
 > / queue / loud-failure details. The canonical implementation lives in
-> `scripts/vram_guard_reference.py` (v1.9.3).
+> `scripts/vram_guard_reference.py` (v1.13.0).
 >
 > **Ollama on CPU is FORBIDDEN (#CPU-1, operator 2026-08-28 / 2026-09-14)** — for every
 > call type (`generate`/`chat`/`embed`): no `num_gpu: 0`, no `try_cpu()`, no
@@ -180,7 +180,7 @@ The rendered `AGENTS.md` §5.1 in every bootstrapped project contains the full p
 
 ## GPU-only Ollama fallback (v1.8.0+, CPU tier REMOVED v1.9.2 2026-08-28)
 
-Added in v1.8.0 (спектрометрия Task 75D). Extended in v1.9.0 with FILL THE FLEET policy, two-tier publish strategy, and HARD RULE for guarded_generate(). **v1.9.2 (2026-08-28, operator instruction "проц запрещён" / "оллама только гпу"): the CPU tier is REMOVED from the automatic path.** `guarded_generate()` now raises `VramGuardFailure` whenever GPU is unavailable after the queue tier — it never silently falls to CPU. `try_cpu()` still exists in the module for explicit manual use; nothing in this skill calls it automatically anymore.
+Added in v1.8.0 (спектрометрия Task 75D). Extended in v1.9.0 with FILL THE FLEET policy, two-tier publish strategy, and HARD RULE for guarded_generate(). **v1.9.2 (2026-08-28, operator instruction "проц запрещён" / "оллама только гпу"): the CPU tier is REMOVED from the automatic path.** `guarded_generate()` now raises `VramGuardFailure` whenever GPU is unavailable after the queue tier — it never silently falls to CPU. `try_cpu()` was removed from the module in v1.9.3: there is no manual CPU path either.
 
 ### The pattern (current)
 

@@ -1,12 +1,11 @@
 import argparse, json, os, sys
 sys.stdout.reconfigure(encoding="utf-8"); sys.stderr.reconfigure(encoding="utf-8")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from vram_guard_reference import guarded_generate, wrap_untrusted, VramGuardFailure, GUARD_VERSION
-
+from vram_guard_reference import guarded_generate, wrap_untrusted, VramGuardFailure, GUARD_VERSION, auto_num_ctx
 VERSION = "1.0"
 EXIT_OK, EXIT_USAGE, EXIT_EMPTY, EXIT_TRUNCATED, EXIT_NOT_JSON, EXIT_TOO_BIG, EXIT_GUARD, EXIT_BATCH_PARTIAL, EXIT_HTTP = 0, 2, 3, 4, 5, 6, 7, 8, 9
-DEFAULT_MODEL = "qwen3.6:27b"        # overridden by env ASK_LOCAL_MODEL, then by --model
-CHARS_PER_TOKEN = 2.0                # deliberately pessimistic for Cyrillic
+DEFAULT_MODEL = "qwen3.8:27b"       # overridden by env ASK_LOCAL_MODEL, then by --model
+CHARS_PER_TOKEN = 2.4                # = vram_guard_reference.CHARS_PER_TOKEN_MIN; measured min 2.56 on qwen3.8 (v1.13.0)
 MAX_CONSECUTIVE_FAILURES = 3         # batch aborts after this many records in a row failed with EXIT_GUARD/EXIT_HTTP
 
 def estimate_tokens(text: str) -> int:
@@ -21,6 +20,8 @@ def check_fits(prompt: str, num_ctx: int, num_predict: int) -> None:
         raise ValueError(f"input needs ~{need} tokens (prompt+num_predict) but num_ctx={num_ctx}")
 
 def call_one(model, prompt, *, fmt, num_ctx, num_predict, agent, project, priority, think, timeout_s) -> dict:
+    if num_ctx is None:  # v1.13.0: by input size, ceiling per model
+        num_ctx = auto_num_ctx(model, prompt, num_predict)
     # 1. check fits
     try:
         check_fits(prompt, num_ctx, num_predict)
@@ -39,7 +40,7 @@ def call_one(model, prompt, *, fmt, num_ctx, num_predict, agent, project, priori
     try:
         r = guarded_generate(
             model, prompt, want_gpu=True, priority=priority, project=project, agent=agent,
-            fmt=("json" if fmt == "json" else None), temperature=0.0, num_ctx=num_ctx, timeout_s=timeout_s,
+            fmt=("json" if fmt == "json" else None), num_ctx=num_ctx, timeout_s=timeout_s,  # T не задаём: карточка (v1.12.0)
             num_predict=num_predict, think=think
         )
     except VramGuardFailure as e:
@@ -301,16 +302,21 @@ def main(argv=None) -> int:
     parser.add_argument("--out", required=True, help="Output file path")
     parser.add_argument("--model", default=os.environ.get("ASK_LOCAL_MODEL", DEFAULT_MODEL))
     parser.add_argument("--format", choices=["json", "text"], default="json")
-    parser.add_argument("--num-ctx", type=int, default=32768)
+    parser.add_argument("--num-ctx", type=int, default=None)  # None -> auto by input (v1.13.0)
     parser.add_argument("--num-predict", type=int, default=4000)
     parser.add_argument("--agent", default="ask_local")
-    parser.add_argument("--project", default="unknown")
+    parser.add_argument("--project", required=True, help="контур (имя ящика inbox или ASCII-алиас); env AGENT_BUS_INBOX: каталог с подпапкой на агента, без него принимается любое имя")
     parser.add_argument("--priority", type=int, default=50)
     parser.add_argument("--timeout", type=int, default=2400)
     parser.add_argument("--think", action="store_true", default=False)
     parser.add_argument("--resume", action="store_true", default=False)
 
     args = parser.parse_args(argv)
+    import project_name  # имя контура сверяется с ящиками inbox
+    args.project = project_name.canon(args.project)
+    if args.project is None:
+        print(f"--project не из списка контуров: {sorted(project_name.known())}", file=sys.stderr)
+        return EXIT_USAGE
 
     # Validate prompt file
     if not os.path.exists(args.prompt):

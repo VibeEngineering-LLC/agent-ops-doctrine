@@ -33,7 +33,7 @@ personal toolkit" 2026-06-05). Revisit ALL of it before using on another machine
   stay GPU-resident here — it would spill to CPU (forbidden, #CPU-1) or OOM.
   Модель выбирается по разделу **Model policy** ниже: с 2026-10-24 (решение оператора, #LOC-5,
   `references/iron-mode.md` § B.2d) — `qwen3.8:27b` для любой генерации, включая код.
-  `scripts/gen_code.py` и `ask_local.py` в опубликованной версии по умолчанию берут `qwen3.6:27b` (отстают) — модель `qwen3.8:27b` передавать явно (у `gen_code.py` — пятым аргументом).
+  `scripts/gen_code.py` и `ask_local.py` по умолчанию берут `qwen3.8:27b`. Учёт по агентам (`scripts/project_name.py`) сверяет имя с подпапками каталога из переменной `AGENT_BUS_INBOX`; без неё принимается любое непустое `--project`.
 - **Imported HARD-LOCK rules.** Several policies (FILL THE FLEET, two-tier
   release publishing, etc.) are imported verbatim from specific projects
   (спектрометрия) and the operator's global `~/.claude/CLAUDE.md`. They encode
@@ -83,11 +83,6 @@ For `bootstrap` you must always ask the user (or infer) the **cost tier** (`ECON
 
 ## Ollama-first delegation (MANDATORY; model policy — ОДНА МОДЕЛЬ с 2026-10-24)
 
-> **ВНИМАНИЕ: опубликованные скрипты `scripts/` отстают от этого текста.** `gen_code.py` и `ask_local.py` по
-> умолчанию берут `qwen3.6:27b`, а `qwen3.8:27b` нет в `THINKING_CAPABLE_MODELS` в `vram_guard_reference.py`.
-> Модель передавать явно (пятый аргумент `gen_code.py`, `--model` у `ask_local.py`); отключение `think` для
-> `qwen3.8` опубликованный guard сам не выставит.
-
 > **ДЕЙСТВУЮЩАЯ ПОЛИТИКА (2026-10-24, решение оператора по письму контура локальных моделей; #LOC-5):** генеративная
 > модель одна — **`qwen3.8:27b`** — для кода (`gen_code.py`), извлечения, классификации, сводок. `qwen3-coder:30b` удалена
 > из Ollama 24.10, `qwen3.6:27b` в Ollama нет; вызов с этими именами — ошибка «model not found». Экзамен 23.10
@@ -132,14 +127,14 @@ Claude tokens. Модель для всех четырёх — **`qwen3.8:27b`**
 3. **Bulk classification?** (tier docs, validity yes/no, dedup by heuristic) → `qwen3.8:27b`, **NO `format='json'`** — see caveat below.
 4. **Long summarization >5000 lines / >100 KB?** (raw dumps, PDF conversion, multi-page logs) → `qwen3.8:27b`, output markdown ≤200 lines; вход больше ~57 344 токенов контекста на GPU не помещается (KV q8_0 с 28.10, замер контура локальных моделей; прежние 81 920 — при q4_0) — резать на части.
 
-**Codegen sizing (LLM contour P-002, 2026-08-23):** a 400-line file needs ~10-16k output tokens. `gen_code.py` v1.3 defaults to `num_predict=16000` / `num_ctx=32768`; below that, generation is cut off mid-function (caught at exit 2, `<target>.rejected.txt` kept). Splitting the spec into smaller parts does NOT help against a thinking model — reasoning is re-spent on every part.
+**Codegen sizing (LLM contour P-002, 2026-08-23):** a 400-line file needs ~10-16k output tokens. `gen_code.py` defaults to `num_predict=16000`, `num_ctx` is chosen by input size; a cut-off answer is retried with doubled `num_predict` (up to 64000), an empty or invalid one is retried once, then exit 2/3/4 and `<target>.rejected.txt` is kept. Every accepted output is journalled (paths, cwd, session id, a copy) in `scripts/audit/` (git-ignored). `vram_guard_reference.py` needs `pip install requests`. Splitting the spec into smaller parts does NOT help against a thinking model — reasoning is re-spent on every part.
 
 **Spec form for `gen_code.py` — SKELETON, not description (2026-09-15, two independent sources same day):** a spec written as a text DESCRIPTION of the task produced defective code twice in the simulation contour that same day (misread parsing logic, wrong slope formula) and 6 of 26 field failures in the supervisory role's runs when reused logic was named by path ("copy verbatim from file X") instead of quoted inline — the model never sees file X, so it re-derives its own algorithm under the same function name. Give a spec as a SKELETON (explicit function signatures, variable names, formulas, loop order) instead of prose, and paste any donor code straight into the spec text, whenever ANY of:
 - the code does ≥2 levels of grouping/aggregation over data;
 - the input is ≥3 files/sources;
 - part of the logic is reused from another file — a path reference does NOT count as transfer, the model cannot read it.
 
-**Non-code one-shot: `scripts/ask_local.py` (2026-09-19, v1.0).** For classification / extraction / claim-vs-source checks you do NOT write a helper script (and do not escalate to a subagent because the code hook blocked you): `python ask_local.py --prompt <template.md> --input <file> --out <result>` or batch `--jsonl <file>` / `--input-dir <dir>` → JSONL with per-record `error`. Data is fenced with `wrap_untrusted`; input larger than `num_ctx` is refused BEFORE the call; each failure class has its own exit code (3 empty, 4 truncated, 5 not JSON, 6 too big, 7 guard + `ollama_failure` JSON, 9 HTTP). Mutation-checked: the contour's private test script, 12 cases, 6 mutants each red on its own class.
+**Non-code one-shot: `scripts/ask_local.py` (2026-09-19, v1.0).** For classification / extraction / claim-vs-source checks you do NOT write a helper script (and do not escalate to a subagent because the code hook blocked you): `python ask_local.py --prompt <template.md> --input <file> --out <result> --project <name>` or batch `--jsonl <file>` / `--input-dir <dir>` → JSONL with per-record `error`. Data is fenced with `wrap_untrusted`; input larger than `num_ctx` is refused BEFORE the call; each failure class has its own exit code (3 empty, 4 truncated, 5 not JSON, 6 too big, 7 guard + `ollama_failure` JSON, 9 HTTP). Mutation-checked: the contour's private test script, 12 cases, 6 mutants each red on its own class.
 
 **Шаблон брифа субагенту — `references/subagent-brief-template.md` (2026-09-24, #CZ-2).** Два варианта:
 А — исполнитель (задача-одна-операция, исходное/целевое состояние, границы, условия остановки с возвратом отчёта,
@@ -353,9 +348,8 @@ response = guarded_generate(
 )
 ```
 
-> Публикуемая копия `scripts/vram_guard_reference.py` старше (1.9.5): описанное ниже в v1.12–1.13 относится к приватной копии.
 
-**Sampling (v1.12.0, operator 2026-10-28 «Карточка везде»):** with no `temperature=` the Qwen3.8 model card is sent —
+**Sampling (v1.12.0, operator 2026-10-28):** with no `temperature=` the Qwen3.8 model card is sent —
 think off: T 0.7 / top_p 0.8 / top_k 20 / presence 1.5; think on: T 1.0 / top_p 0.95 / top_k 20 / presence 0
 (`SAMPLING_CARDS` in `vram_guard_reference.py`). For card models greedy T=0 only by an explicit `temperature=0`;
 models without a card keep T=0 by default; `extra_options`
@@ -419,7 +413,7 @@ Wire in `~/.claude/settings.json`:
 ### IRON-MODE codegen harness — `scripts/gen_code.py`
 
 The concrete tool implementing "Claude writes the spec, Ollama writes the code". Run:
-`python ~/.claude/skills/workflow/scripts/gen_code.py <spec.md> <out.py> [num_predict=6000] [num_ctx=16384]`
+`python ~/.claude/skills/workflow/scripts/gen_code.py <spec.md> <out.py> [num_predict=16000] [num_ctx=auto] [model=qwen3.8:27b]`
 
 Claude authors `<spec.md>` (a `.md` — the `delegation_guard` hook passes it); `qwen3.8:27b`
 generates the code via `guarded_generate` (imported from the sibling `vram_guard_reference.py`, so the

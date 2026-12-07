@@ -1,5 +1,5 @@
-# Reference implementation of Ollama Layer 2 VRAM guard — v1.9.2 (2026-08-28).
-# CANONICAL SOURCE: <home>\.claude\skills\workflow\scripts\vram_guard_reference.py
+# Reference implementation of Ollama Layer 2 VRAM guard — v1.13.0 (2026-10-28).
+# CANONICAL SOURCE: C:\Users\<you>\.claude\skills\workflow\scripts\vram_guard_reference.py
 #
 # Consuming projects MAY copy verbatim to <project>/scripts/ollama/_vram_guard.py.
 # IF YOU COPY THIS FILE: check GUARD_VERSION below against the canonical source
@@ -71,7 +71,7 @@ OLLAMA_MAX_LOADED_MODELS=1) on the host. See skill/SKILL_VRAM_GUARD.md
 CLI
 ---
   python vram_guard_reference.py                     # one-shot status
-  python vram_guard_reference.py --check qwen3-coder:30b
+  python vram_guard_reference.py --check qwen3.8:27b
   python vram_guard_reference.py --watch              # polling status every 5 s
 """
 from __future__ import annotations
@@ -106,7 +106,8 @@ from typing import Any, Literal
 # ---------------------------------------------------------------------------
 MODEL_VRAM_ESTIMATE_MB: dict[str, int] = {
     "qwen3-coder:30b": 17_500,
-    "qwen3.6:27b":     17_800,  # measured 2026-08-22/23, LLM contour + аудит-кода bench, both @ 32k
+    "qwen3.6:27b":     17_800,  # measured 2026-08-22/23, local-model contour + code-audit bench, both @ 32k
+    "qwen3.8:27b":     17_800,  # ollama ps 2026-10-03: size_vram 17.40 GB @ 32k, 100% GPU
     "qwen2.5vl:7b":     7_000,
     "qwen3.6:latest":   8_500,  # NOTE: stale/wrong estimate for the 36B model this tag now is —
                                 # kept only because the tag is Disabled by policy (superseded by
@@ -122,7 +123,7 @@ MODEL_VRAM_ESTIMATE_MB: dict[str, int] = {
 #      mid-function with done_reason="length". Measured on qwen3.6:27b, same prompt,
 #      num_predict=6000: think on -> 19347 chars of thinking, 3891 chars of code,
 #      TRUNCATED; think off -> 0 thinking, 10236 chars of code, done_reason="stop"
-#      (LLM contour P-002, 2026-08-23 evening).
+#      (local-model contour P-002, 2026-08-23 evening).
 # Hence v1.9.1: guarded_generate() auto-sets think=False for these models on EVERY
 # call, regardless of fmt. guarded_generate() delegates mechanical work — reasoning
 # is not what it is for. Callers who genuinely want it pass think=True explicitly.
@@ -130,12 +131,68 @@ MODEL_VRAM_ESTIMATE_MB: dict[str, int] = {
 THINKING_CAPABLE_MODELS: set[str] = {
     "qwen3.6:27b",
     "qwen3.6:latest",
+    "qwen3.8:27b",
+    "qwen3.8:latest",
     "qwen3:4b",
 }
 
+# v1.12.0 (operator 2026-10-28): Qwen3.8 model-card sampling is the
+# default when the caller passes no temperature. think=False -> non-thinking card,
+# think=True -> thinking card. An explicit temperature= keeps the old greedy path.
+SAMPLING_CARDS: dict[str, dict[bool, dict[str, float]]] = {
+    m: {
+        False: {"temperature": 0.7, "top_p": 0.8, "top_k": 20, "min_p": 0.0,
+                "presence_penalty": 1.5, "repeat_penalty": 1.0},
+        True: {"temperature": 1.0, "top_p": 0.95, "top_k": 20, "min_p": 0.0,
+               "presence_penalty": 0.0, "repeat_penalty": 1.0},
+    }
+    for m in ("qwen3.8:27b", "qwen3.8:latest")
+}
+import math
+
+# v1.13.0 (operator 2026-10-28): num_ctx by input size + loud failure on silent truncation.
+# Measured 28.10 on qwen3.8:27b: 2.56..3.39 chars/token (ru/en/code); prompt of 51 703 tokens at num_ctx 32 768 was
+# silently cut by Ollama to 16 386 tokens with done_reason="stop"; a repeated prompt reports the same prompt_eval_count.
+NUM_CTX_DEFAULT = 32_768
+NUM_CTX_CEILING = {"qwen3.8:27b": 57_344, "qwen3.8:latest": 57_344}  # KV q8_0, LLM probe 28.10
+CHARS_PER_TOKEN_MIN = 2.4    # conservative (min measured 2.56)
+TRUNCATION_CHARS_PER_TOKEN = 5.0   # truncated to ~num_ctx/2 gives >= 5.1 even for Russian
+TRUNCATION_MIN_CHARS = 4000
+IMAGE_TOKENS_ALLOWANCE = 2048
+
+
+class ContextTruncated(RuntimeError):
+    """Ollama silently cut the prompt to fit num_ctx (#LOC-6: split the input)."""
+
+
+def auto_num_ctx(model: str, prompt: str, num_predict: int | None, n_images: int = 0) -> int:
+    est = math.ceil(len(prompt) / CHARS_PER_TOKEN_MIN) + n_images * IMAGE_TOKENS_ALLOWANCE
+    need = est + (num_predict if num_predict else 4096) + 512
+    if need <= NUM_CTX_DEFAULT:
+        return NUM_CTX_DEFAULT
+    ctx = ((need + 4095) // 4096) * 4096
+    ceiling = NUM_CTX_CEILING.get(model)
+    if ceiling is not None and ctx > ceiling:
+        return ceiling
+    return ctx
+
+
+def check_input_truncation(result: dict, prompt: str, num_ctx: int | None, model: str) -> None:
+    pec = result.get("prompt_eval_count") if isinstance(result, dict) else None
+    if not isinstance(pec, int) or pec <= 0:
+        return
+    if len(prompt) < TRUNCATION_MIN_CHARS:
+        return
+    ratio = len(prompt) / pec
+    if ratio > TRUNCATION_CHARS_PER_TOKEN:
+        raise ContextTruncated(
+            f"{model}: prompt {len(prompt)} chars -> prompt_eval_count {pec} "
+            f"({ratio:.2f} chars/token > {TRUNCATION_CHARS_PER_TOKEN}) at num_ctx={num_ctx}: "
+            f"input was silently truncated by Ollama; split the input (#LOC-6)"
+        )
 # Default num_predict cap for models with reproducible runaway generation.
 # Empty by default — populate a model here if it shows the failure pattern
-# (аудит-кода 2026-08-23: glm-4.7-flash:latest ran 357s / 105KB on one call
+# (code-audit contour 2026-08-23: glm-4.7-flash:latest ran 357s / 105KB on one call
 # before being removed from the fleet). guarded_generate()'s explicit
 # num_predict= kwarg always overrides this.
 MODEL_NUM_PREDICT_CAP: dict[str, int] = {}
@@ -148,9 +205,9 @@ MODEL_NUM_PREDICT_CAP: dict[str, int] = {}
 # qwen3.6:27b as sole delegation default (24 GB card, both models ~17-18 GB,
 # so one call to the other model evicts the resident one). LIFTED the same
 # night on operator instruction, after the block's first practical cost showed
-# up: the моделирование contour hit a codegen failure on qwen3.6:27b (LLM contour
+# up: the modelling contour hit a codegen failure on qwen3.6:27b (local-model contour
 # P-002) and qwen3-coder is ~6x cheaper per correct answer on code by the
-# аудит-кода 2026-08-23 benchmark (2.8 vs 16.8, median time / class score).
+# code-audit contour 2026-08-23 benchmark (2.8 vs 16.8, median time / class score).
 # qwen3.6:27b REMAINS the delegation default — see SKILL.md; qwen3-coder:30b
 # is simply reachable again on explicit request.
 TRIAL_BLOCKED_MODELS: set[str] = set()
@@ -166,7 +223,7 @@ TRIAL_BLOCKED_MODELS: set[str] = set()
 # so copies can be diffed against the canonical source without reading comments —
 # the 2026-08-28 drift (8 stale copies, all claiming v1.8.0) was invisible precisely
 # because the only version marker was a comment nobody updated.
-GUARD_VERSION: str = "1.9.5"
+GUARD_VERSION: str = "1.13.0"
 
 SYSTEM_RESERVE_MB: int = 3_000
 
@@ -256,7 +313,7 @@ def query_ollama_loaded() -> list[dict[str, Any]]:
 def unload(model: str, timeout: float = 60) -> None:
     """Explicitly evict `model` from Ollama (keep_alive=0). Best-effort — never raises.
 
-    Use before switching models on a single-model-at-a-time GPU (аудит-кода
+    Use before switching models on a single-model-at-a-time GPU (code-audit contour
     recipe, 2026-08-23: without this, the next model can fail to load on a
     24 GB card while the previous one is still resident on its keep_alive
     timeout). Do NOT call this in a shared-GPU environment against a model
@@ -272,7 +329,7 @@ def unload(model: str, timeout: float = 60) -> None:
 
 def assert_fully_on_gpu(model: str, *, unload_on_fail: bool = True,
                         observed: list[dict[str, Any]] | None = None) -> dict[str, Any]:
-    """v1.9.4 (#CPU-1, agreed with надзорный 2026-09-14): raise unless `model` sits in
+    """v1.9.4 (#CPU-1, agreed with the supervising contour 2026-09-14): raise unless `model` sits in
     VRAM entirely. Ollama may offload some layers to CPU on its own (e.g. under
     OLLAMA_GPU_OVERHEAD) — the pre-load VRAM check cannot see that. Absent from
     /api/ps (or probe failed) = NOT verified = refusal. Partial offload → unload +
@@ -372,7 +429,7 @@ def check_can_load(
         else MODEL_VRAM_ESTIMATE_MB.get(model_name, 10_000)
     )
 
-    # v1.9.2 (2026-08-28, прикладное-ПО W-019, C-003): size_vram distinguishes
+    # v1.9.2 (2026-08-28, контур разработки W-019, C-003): size_vram distinguishes
     # "resident on GPU" from "resident on CPU" (size_vram==0). A model that
     # fell to CPU once must NOT be treated as already_loaded forever — that
     # silently pinned it to CPU even after VRAM freed up. CPU-resident falls
@@ -723,7 +780,7 @@ def wait_in_queue(
                                      estimate_override_MB=estimate_override_MB)
 
             # v1.9.5 (§4/#CPU-1 doctrine step "unload the idle model", never
-            # implemented — надзорный 2026-09-17): first-in-line, blocked only by
+            # implemented — supervising contour 2026-09-17): first-in-line, blocked only by
             # an Ollama-resident model nobody else is queued for → unload it
             # instead of waiting out its keep_alive (can exceed drop_out_after_s).
             if my_pos == 0 and not verdict.ok and verdict.reason == "insufficient_vram_competing_ollama":
@@ -811,7 +868,7 @@ def _warn_if_truncated(result: dict[str, Any], model: str) -> None:
 # ---------------------------------------------------------------------------
 # Guarded generate — GPU direct → queue → loud failure (no CPU, #CPU-1)
 # ---------------------------------------------------------------------------
-def guarded_generate(
+def _guarded_generate_impl(
     model: str,
     prompt: str,
     *,
@@ -824,8 +881,8 @@ def guarded_generate(
     agent: str = "subagent",
     # Backward-compat kwargs (pre-v1.8.0 API)
     fmt: str | None = "json",
-    temperature: float = 0.0,
-    num_ctx: int = 32_768,
+    temperature: float | None = None,  # None -> SAMPLING_CARDS (v1.12.0)
+    num_ctx: int | None = None,  # None -> auto_num_ctx() by input size (v1.13.0)
     timeout_s: int = 600,
     wait_max_s: float | None = None,
     reserve_MB: int = SYSTEM_RESERVE_MB,
@@ -836,6 +893,7 @@ def guarded_generate(
     think: bool | None = None,
     keep_alive: int | str | None = None,
     num_predict: int | None = None,
+    images: list[str] | None = None,  # v1.10.1: base64 images for VLM calls (vision callers no longer need raw requests.post)
 ) -> "dict[str, Any] | tuple[dict[str, Any], Literal['gpu']]":
     """
     GPU-only wrapper for `requests.post('/api/generate', ...)`. Ollama on CPU
@@ -870,10 +928,22 @@ def guarded_generate(
     if gpu_timeout_s is None:
         gpu_timeout_s = timeout_s
 
+    if num_ctx is None:  # v1.13.0
+        _np = num_predict if num_predict is not None else (extra_options or {}).get("num_predict", MODEL_NUM_PREDICT_CAP.get(model))
+        num_ctx = auto_num_ctx(model, prompt, _np, len(images or []))
     import requests  # lazy
 
     def _gpu_call() -> dict[str, Any]:
-        options: dict[str, Any] = {"temperature": temperature, "num_ctx": num_ctx}
+        # v1.9.1 thinking-model auto-guard — see THINKING_CAPABLE_MODELS / SKILL_VRAM_GUARD.md
+        effective_think = think
+        if effective_think is None and model in THINKING_CAPABLE_MODELS:
+            effective_think = False
+        card = SAMPLING_CARDS.get(model, {}).get(bool(effective_think))
+        if temperature is None and card:
+            options: dict[str, Any] = dict(card)
+        else:
+            options = {"temperature": 0.0 if temperature is None else temperature}
+        options["num_ctx"] = num_ctx
         if extra_options:
             options.update(extra_options)
         effective_num_predict = num_predict if num_predict is not None else MODEL_NUM_PREDICT_CAP.get(model)
@@ -884,12 +954,10 @@ def guarded_generate(
         }
         if fmt:
             payload["format"] = fmt
+        if images:
+            payload["images"] = images
         if keep_alive is not None:
             payload["keep_alive"] = keep_alive
-        # v1.9.1 thinking-model auto-guard — see THINKING_CAPABLE_MODELS / SKILL_VRAM_GUARD.md
-        effective_think = think
-        if effective_think is None and model in THINKING_CAPABLE_MODELS:
-            effective_think = False
         if effective_think is not None:
             payload["think"] = effective_think
         # v1.9.4: sample /api/ps WHILE the request runs (see assert_fully_on_gpu).
@@ -911,6 +979,7 @@ def guarded_generate(
         r.raise_for_status()
         result = r.json()
         _warn_if_truncated(result, model)
+        check_input_truncation(result, prompt, options.get("num_ctx"), model)  # v1.13.0: loud, not silent
         assert_fully_on_gpu(model, observed=seen)  # partial CPU offload → unload + raise (#CPU-1)
         return result
 
@@ -947,6 +1016,54 @@ def guarded_generate(
     raise VramGuardFailure(verdict)
 
 
+# v1.11.0 (надзорный 2026-10-24): project= без значения -> контур по рабочей папке + предупреждение
+def _resolve_project(kw):
+    raw = kw.get("project")
+    if raw is not None and not isinstance(raw, str):
+        if isinstance(raw, bytes):
+            raw = raw.decode("utf-8", errors="replace")
+        else:
+            raw = str(raw)
+    try:
+        import project_name
+        if raw:
+            canon_val = project_name.canon(raw)
+            if canon_val is not None:
+                return canon_val
+        cwd_name = project_name.from_cwd()
+        if not raw:
+            try:
+                sys.stderr.write(f"[guarded_generate] project= не передан; учёт по рабочей папке: {cwd_name or 'unknown'}\n")
+            except Exception:
+                pass
+            return cwd_name or "unknown"
+        else:
+            try:
+                sys.stderr.write(f"[guarded_generate] project={raw!r} не из списка контуров; в журнал пишется как передано\n")
+            except Exception:
+                pass
+            return raw
+    except Exception:
+        return raw or "unknown"
+def guarded_generate(model: str, prompt: str, **kw: Any):
+    """v1.10.0 logging wrapper over _guarded_generate_impl: one JSONL line per call
+    (outcome ok/empty/thinking_leak/truncated/guard_refused/<Exception>), see call_log.py."""
+    t0, out, exc = time.time(), None, None
+    kw["project"] = proj = _resolve_project(kw)
+    try:
+        out = _guarded_generate_impl(model, prompt, **kw)
+        return out
+    except BaseException as e:
+        exc = e
+        raise
+    finally:
+        try:
+            from call_log import log_call
+            log_call(model, proj, kw.get("agent", "subagent"), t0, out, exc)
+        except Exception:
+            pass  # logging must never break a generation
+
+
 # ---------------------------------------------------------------------------
 # CLI
 # ---------------------------------------------------------------------------
@@ -955,7 +1072,7 @@ def _emit(verdict: VramVerdict) -> None:
 
 
 def _watch(model: str | None, poll_s: float, reserve_MB: int) -> None:
-    target = model or "qwen3-coder:30b"
+    target = model or "qwen3.8:27b"
     try:
         while True:
             v = check_can_load(target, reserve_MB=reserve_MB)
@@ -991,7 +1108,7 @@ def main() -> int:
         _watch(args.check, args.poll_s, args.reserve_MB)
         return 0
 
-    target = args.check or "qwen3-coder:30b"
+    target = args.check or "qwen3.8:27b"
     if args.wait > 0:
         verdict = wait_until_can_load(target, max_wait_s=args.wait,
                                       poll_s=args.poll_s, reserve_MB=args.reserve_MB)

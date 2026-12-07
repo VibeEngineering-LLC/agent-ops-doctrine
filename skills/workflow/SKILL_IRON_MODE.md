@@ -136,7 +136,7 @@ Wire in `~/.claude/settings.json`:
 ## IRON-MODE codegen harness — `scripts/gen_code.py`
 
 The concrete tool implementing "Claude writes the spec, Ollama writes the code". Run:
-`python ~/.claude/skills/workflow/scripts/gen_code.py <spec.md> <out.py> [num_predict=6000] [num_ctx=16384]`
+`python ~/.claude/skills/workflow/scripts/gen_code.py <spec.md> <out.py> [num_predict=16000] [num_ctx=auto] [model=qwen3.8:27b]`
 
 Claude authors `<spec.md>` (a `.md` — the `delegation_guard` hook passes it); `qwen3.8:27b`
 generates the code via `guarded_generate` (imported from the sibling `vram_guard_reference.py`, so the

@@ -40,15 +40,15 @@ def load():
 
 
 def match(rec, q, exact):
-    q = q.lower()
+    q = q.lower().replace(chr(0x451), chr(0x435))  # r2: yo -> ie
     fields = [("term", rec.get("term", ""))]
     fields += [("synonyms_ok", s) for s in rec.get("synonyms_ok", [])]
     fields += [("synonyms_bad", s) for s in rec.get("synonyms_bad", [])]
     for kind, val in fields:
-        v = val.lower()
+        v = val.lower().replace(chr(0x451), chr(0x435))  # r2: yo -> ie
         if (q == v) if exact else (q in v):
             return kind, val
-    if not exact and q in rec.get("definition", "").lower():
+    if not exact and q in rec.get("definition", "").lower().replace(chr(0x451), chr(0x435)):  # r2: yo -> ie
         return "definition", ""
     return None
 
