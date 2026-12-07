@@ -80,7 +80,7 @@ curl -s -L --max-time 20 -o out.pdf "<URL>" -w "HTTP %{http_code}, size %{size_d
 
 ## Находки контура моделирования (14.09.2026, письмо контура моделирования)
 
-Скилл `sci-search` в `project-folders-registry.md`/`cross-agent-routing.md` без владельца; факты внесены надзорным контуром
+Скилл `sci-search` в `project-folders-registry.md` (не публикуется)/`cross-agent-routing.md` без владельца; факты внесены надзорным контуром
 как хранителем доктрины, без правки методики самого скилла. Назначение владельца — отдельный вопрос оператору.
 
 - **Europe PMC вместо PubMed** при бот-стенке (HTTP 203, «Cookies must be enabled»):

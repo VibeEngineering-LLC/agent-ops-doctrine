@@ -1,9 +1,11 @@
 ---
 name: doc-extract
-description: "Corpus-agnostic примитивы для извлечения plain text из документов: PDF (text layer + scan detect), сканированный PDF через OCR (PyMuPDF + Tesseract rus+eng), legacy Office (.doc/.ppt/.rtf через LibreOffice), .pptx, .csv, spreadsheets (.xls/.xlsx). Importable-функции, своего корпуса нет. Use when a pipeline needs arbitrary office/PDF → text и базового docx/txt/md-экстрактора приватного RAG-скилла не хватает."
+description: "Примитивы извлечения текста: PDF (текстовый слой и OCR скана), legacy Office (.doc/.ppt/.rtf), .pptx, .xls/.xlsx, .csv; импортируемые функции без своего корпуса. Когда конвейеру нужен любой офис/PDF → текст, а базового экстрактора приватного RAG-скилла не хватает."
 ---
 
 # doc-extract
+
+**Границы (из прежнего описания, перенесено 2026-10-25 при сокращении):** Corpus-agnostic примитивы для извлечения plain text из документов: PDF (text layer + scan detect), сканированный PDF через OCR (PyMuPDF + Tesseract rus+eng), legacy Office (.doc/.ppt/.rtf через LibreOffice), .pptx, .csv, spreadsheets (.xls/.xlsx). Importable-функции, своего корпуса нет. Use when a pipeline needs arbitrary office/PDF → text и базового docx/txt/md-экстрактора приватного RAG-скилла не хватает.
 
 Per-файловые **примитивы извлечения текста**, вынесенные из `radon-library`
 (2026-06-18) для переиспользования между скиллами. Скилл — это **библиотека функций**,

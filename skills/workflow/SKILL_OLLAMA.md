@@ -12,14 +12,13 @@ Global policy: `~/.claude/CLAUDE.md` §8 "Local-First (Ollama) — MAXIMUM deleg
 ## Pre-flight checklist (run BEFORE every Agent/Workflow dispatch or large Read)
 
 Ask yourself these four questions. If ANY answer is yes, delegate to Ollama before consuming
-Claude tokens. Single trial default `qwen3.6:27b` for all four (operator decision 2026-08-23,
-observation period — no per-task branching, see core `SKILL.md`); `guarded_generate()`
+Claude tokens. One generative model for all four, `qwen3.8:27b` (see core `SKILL.md`; pass it explicitly); `guarded_generate()`
 auto-guards `think=false` on `format="json"` calls, no manual handling needed:
 
-1. **Templated extraction?** (TSCF from PDF, fields from logs, metrics from CSV, tables from dumps) → `qwen3.6:27b` with `format='json'` ONLY if extracting a SINGLE record; multi-record extraction (table rows, N log entries) → no `format`, see caveat below.
-2. **Templated generation?** (pytest scaffolds for N items, boilerplate classes, release-notes from prior template, RU prose summaries) → `qwen3.6:27b`.
-3. **Bulk classification?** (tier docs, validity yes/no, dedup by heuristic) → `qwen3.6:27b`, **NO `format='json'`** — see caveat below.
-4. **Long summarization >5000 lines / >100 KB?** (raw dumps, PDF conversion, multi-page logs) → `qwen3.6:27b`, output markdown ≤200 lines.
+1. **Templated extraction?** (TSCF from PDF, fields from logs, metrics from CSV, tables from dumps) → `qwen3.8:27b` with `format='json'` ONLY if extracting a SINGLE record; multi-record extraction (table rows, N log entries) → no `format`, see caveat below.
+2. **Templated generation?** (pytest scaffolds for N items, boilerplate classes, release-notes from prior template, RU prose summaries) → `qwen3.8:27b`.
+3. **Bulk classification?** (tier docs, validity yes/no, dedup by heuristic) → `qwen3.8:27b`, **NO `format='json'`** — see caveat below.
+4. **Long summarization >5000 lines / >100 KB?** (raw dumps, PDF conversion, multi-page logs) → `qwen3.8:27b`, output markdown ≤200 lines.
 
 If all four are NO, the task belongs to Claude / a Claude subagent.
 
@@ -47,7 +46,7 @@ HARD RULE in core `SKILL.md` and `SKILL_VRAM_GUARD.md`), never raw `requests.pos
 ```python
 import requests, json
 r = requests.post('http://127.0.0.1:11434/api/generate', json={
-    'model': 'qwen3-coder:30b',
+    'model': 'qwen3.8:27b',
     'prompt': '...',
     'stream': False,
     'format': 'json',  # force JSON-mode

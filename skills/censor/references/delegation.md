@@ -9,12 +9,12 @@
 Четыре вопроса. Если хотя бы один → ДА — сначала Ollama, потом (если надо) Claude:
 
 1. **Извлечение по шаблону?** (поля из лога/PDF/CSV/dump, TSCF, метрики) →
-   `qwen3-coder:30b`, `format='json'`.
+   `qwen3.8:27b`, `format='json'`.
 2. **Шаблонная генерация?** (pytest-функции по списку, boilerplate, release-notes
-   по образцу) → `qwen3-coder:30b`.
+   по образцу) → `qwen3.8:27b`.
 3. **Грубая классификация/фильтрация?** (валидность записей, дедуп по эвристике,
-   tier-документы) → `qwen3-coder:30b`, `format='json'`.
-4. **Длинная суммаризация >5000 строк / >100 КБ?** → `qwen3-coder:30b`, на выход
+   tier-документы) → `qwen3.8:27b`, `format='json'`.
+4. **Длинная суммаризация >5000 строк / >100 КБ?** → `qwen3.8:27b`, на выход
    markdown ≤200 строк.
 
 Все четыре → НЕТ → задача для Claude/субагента (синтез, архитектура, адъюдикация).
@@ -29,18 +29,18 @@
   о фазе N, потом запускай N+1.
 - **Бриф субагента обязан** содержать инструкцию использовать Ollama на шаблонной
   части. Claude-токены субагента — только на синтез/решения/git/анти-галлюцинацию.
-- **Модель одна — `qwen3-coder:30b`** (generative) + `bge-m3` (эмбеддинги).
+- **Модель одна — `qwen3.8:27b`** (generative) + `bge-m3` (эмбеддинги).
   Никаких fallback-цепочек моделей (fallback = источник нестабильности).
 
 ## Шаблон вызова (через three-tier guard, НЕ сырой requests)
 
-Предпочтительно — `guarded_generate` (GPU→queue→CPU→Claude), он защищает от OOM
+Предпочтительно — `guarded_generate` (GPU→queue→Claude; CPU запрещён), он защищает от OOM
 на общей машине (инцидент RTX 4090 24 ГБ, 2026-06-04):
 
 ```python
 from _vram_guard import guarded_generate
 response = guarded_generate(
-    model='qwen3-coder:30b',
+    model='qwen3.8:27b',
     prompt='...',
     want_gpu=True,
     priority=50,        # orchestrator=100, subagent=50, batch=10

@@ -8,8 +8,8 @@
 стандарта, число из статьи.
 
 **Расположение:** `%USERPROFILE%\.claude\sci-search-corpus\verified-facts.jsonl`
-(на этой машине — `C:\Users\<you>\.claude\sci-search-corpus\verified-facts.jsonl`).
-Вне git — как и прочие локальные корпуса контура; правило то же, что у `cleanrooms`
+(`%USERPROFILE%\.claude\sci-search-corpus\verified-facts.jsonl`; у десктопа и ноутбука профили разные, путь не зашивать).
+Вне git — как и прочие локальные корпуса контура; правило то же, что у приватных доменных корпусов
 и аналогичных скиллов.
 
 **Формат — JSONL, одна строка на факт** (append-only, ничего не переписывать):

@@ -130,6 +130,12 @@ Each verdict carries quoted evidence, same anti-hallucination bar as Phase 2.
    границы обзора, на котором она сделана, и явная проверка перед исполнением. Практика того же
    дня: стерильный проход выдал «7 скиллов без резервной копии» — проверка показала, что бэкап
    есть у всех семи; будь находка про удаление, исполнение вслепую стоило бы данных.
+7. **Вид доказательства — отдельное поле каждой находки:** `runtime` (наблюдали
+   при запуске), `static` (следует из чтения кода) или `external-contract` (следует из внешней
+   спецификации); `runtime` не от самого аудитора помечай `со слов источника`. Вывод из
+   чтения кода не выдаётся за воспроизведённый сбой. Находка на тестовом двойнике: назвать, что
+   заменено, и проверить, что отказ двойника не шире проверяемой операции. Пустая выдача
+   семантического поиска не доказывает отсутствие: подтверди перечнем файлов или точным поиском.
 
 ### Phase 4 — Synthesis & gated verdict
 
@@ -146,17 +152,20 @@ Combine both lines of inquiry:
   *you* phrased the question rather than a real flaw in the artifact, say so out loud
   and retract it. Intellectual honesty applies to the auditor too — an audit that
   can't catch its own framing errors isn't independent of itself.
+- **Вердикт действует для своей версии.** В шапке отчёта SHA или sha256 артефакта. Артефакт
+  изменился — вердикт `устарел`, заново проходят только затронутые углы и утверждения.
+- **Отклонённые кандидаты** записывай с причиной в строку `Rejected`, чтобы их не разбирали заново.
 
 ## Output template (copy-paste, fill in)
 
 ```
-ARTIFACT: <what was audited> @ <SHA / URL / path>
+ARTIFACT: <what was audited> @ <SHA / sha256 / URL / path>
 CHARTER (pre-registered): <6 corners + skeptic target claims for this artifact type>
 
 — 6 CORNERS —
-| # | Corner                         | Verdict          | Cited evidence            |
+| # | Corner                         | Verdict          | Cited evidence, kind      |
 |---|--------------------------------|------------------|---------------------------|
-| 1 | Factual fidelity               | PASS/FAIL/FIX    | file:line / SHA / URL     |
+| 1 | Factual fidelity               | PASS/FAIL/FIX    | file:line / SHA / URL, вид |
 | 2 | Technical correctness          | ...              | ...                       |
 | 3 | Scope / blast-radius           | ...              | ...                       |
 | 4 | Process & hygiene              | ...              | ...                       |
@@ -164,13 +173,14 @@ CHARTER (pre-registered): <6 corners + skeptic target claims for this artifact t
 | 6 | Style / integration            | ...              | ...                       |
 
 — SKEPTIC REFUTE PASS (separate verifier) —
-| Claim                | Verdict                          | Quoted evidence    |
-|----------------------|----------------------------------|--------------------|
-| <central claim 1>    | REFUTED / CONCEDED / OVERSTATED  | "<quote>" (src)    |
+| Claim                | Verdict                          | Evidence kind              | Quoted evidence    |
+|----------------------|----------------------------------|----------------------------|--------------------|
+| <central claim 1>    | REFUTED / CONCEDED / OVERSTATED  | runtime / static / external-contract | "<quote>" (src)    |
 
 — SYNTHESIS —
 Blockers:      <list, or "none">
 Non-blockers:  <optional refinements>
+Rejected:      <candidate — reason, or "none">
 Verdict:       <N/6 corners PASS, K refuted, M overstated-but-defensible>
 Self-check:    <any skeptic finding that was a framing artifact, retracted>
 

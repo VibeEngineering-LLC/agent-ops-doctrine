@@ -238,9 +238,9 @@ receiver enforces:
 
 ### 5.1 Push/publish non-transitivity (Rule #7)
 
-An ACCEPT from the Censor over this bus does NOT authorize the executor to
+An ACCEPT from the supervisor over this bus does NOT authorize the executor to
 push, publish, release, flash, or otherwise perform an irreversible step.
-Censor only JUDGES; execution of an irreversible step needs the operator's
+Supervisor only JUDGES; execution of an irreversible step needs the operator's
 own-channel permission. Authority is not transitive through the bus.
 
 This is the single most important property to internalize. The bus is
@@ -292,10 +292,10 @@ rules in the helper scripts, not advisory.
 4. **NEVER write directly into `inbox/<to>/` or `registry/<role>.json` from
    ad-hoc code.** Use `bus_lib.send()` and `bus_lib.write_registry()`. Direct
    writes skip the atomic tmp+replace and skip the audit-log entry; you lose
-   the trail the Censor depends on.
+   the trail the supervisor depends on.
 
 5. **NEVER skip the audit-log entry.** It is append-only; never edit it,
-   never rotate it without first archiving. The Censor's six-corner reads
+   never rotate it without first archiving. The supervisor's six-corner reads
    from it on demand.
 
 6. **NEVER carry credentials in an envelope.** No tokens, no Basic-auth, no

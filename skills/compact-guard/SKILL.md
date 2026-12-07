@@ -19,6 +19,7 @@ description: "Переживание сжатия контекста без по
 |---|---|---|
 | **PreCompact-хук** | `scripts/precompact_snapshot.py` | ПЕРЕД сжатием, и авто, и ручным |
 | **SessionStart-хук** (matcher `compact`) | `scripts/postcompact_restore.py` | СРАЗУ ПОСЛЕ сжатия |
+| **state_update.py**  | `scripts/state_update.py --help` (в публичную копию не входит) | Атомарно ставит один пункт «- ключ: значение» в блоке «## ТЕКУЩЕЕ» SESSION-STATE.md (временный файл, fsync, os.replace) |
 | **#CMP-2 плановый компакт** (с 2026-09-24, заменил `context_guard.py`) | `~/.claude/hooks/compact_plan.py` | 450k/500k/600k на UserPromptSubmit, PostToolUse, PreToolUse(Agent/Task/Workflow), Stop; после сжатия — SessionStart «ПЛАНОВЫЙ/АВАРИЙНЫЙ» |
 
 Оба новых хука зарегистрированы в `~/.claude/settings.json` (бэкап перед правкой:
@@ -104,7 +105,7 @@ SESSION-STATE.md (разделы СЛЕДУЮЩИЙ ШАГ, ЖДУ, РЕШЕНИ
 - **`session-handoff`** — СТРУКТУРА хендофф-документа (обязательные поля, владелец, устаревание).
   Используются вместе: там — что писать, здесь — когда и как пережить сжатие.
 - **`workflow`** — бутстрап ролей/AGENTS.md для нового проекта. Не про сжатие.
-- **§6/§30 глобального `CLAUDE.md`** — пороги гигиены контекста (80/90%) и правила SESSION-STATE.md.
+- **§6/§30 глобального `CLAUDE.md`** — абсолютные пороги контекста (#CMP-2) и правила SESSION-STATE.md.
   Этот скилл — исполнительный механизм под них.
 
 ## Проверка работоспособности

@@ -1,24 +1,11 @@
 ---
 name: workflow
-description: >-
-  Bootstrap and manage multi-agent workflow configurations across projects. Use this
-  skill when the user asks to set up agent roles, generate an AGENTS.md, configure
-  background dispatch policies, or apply a pre-defined multi-agent architecture
-  (e.g. 5-agent strategist pattern) to a new or existing project. Invoke for requests
-  like "set up agents in this project", "create AGENTS.md", "bootstrap workflow",
-  "show available workflows", "validate AGENTS consistency", or "refresh agent config
-  after upstream changes".
-  Русские триггеры (контур работает по-русски) — «настрой агентов в проекте»,
-  «сгенерируй AGENTS.md», «разверни мультиагентную архитектуру в этом репозитории»,
-  «покажи доступные workflow-шаблоны», «сверь AGENTS.md с шаблоном», «обнови конфиг
-  агентов».
-  РАЗГРАНИЧЕНИЕ — этот скилл ГЕНЕРИРУЕТ ШАБЛОНЫ ролей и ничего не спавнит; фактический
-  параллельный запуск субагентов делает встроенный инструмент `Workflow(...)`, разные
-  вещи с похожим именем. Разовый многоисточниковый разбор вопроса субагентами → скилл
-  `deep-research`.
+description: "Шаблоны ролей и AGENTS.md для мультиагентных проектов. Триггеры: «настрой агентов», «сгенерируй AGENTS.md», «разверни архитектуру», «покажи workflow-шаблоны». НЕ для запуска субагентов (используйте Workflow). Разовый многоисточниковый разбор субагентами → deep-research."
 ---
 
 # Workflow skill — multi-agent architecture bootstrap
+
+**Границы (из прежнего описания, перенесено 2026-10-25 при сокращении):** Bootstrap and manage multi-agent workflow configurations across projects. Use this skill when the user asks to set up agent roles, generate an AGENTS.md, configure background dispatch policies, or apply a pre-defined multi-agent architecture (e.g. 5-agent strategist pattern) to a new or existing project. Invoke for requests like "set up agents in this project", "create AGENTS.md", "bootstrap workflow", "show available workflows", "validate AGENTS consistency", or "refresh agent config after upstream changes". Русские триггеры (контур работает по-русски) — «настрой агентов в проекте», «сгенерируй AGENTS.md», «разверни мультиагентную архитектуру в этом репозитории», «покажи доступные workflow-шаблоны», «сверь AGENTS.md с шаблоном», «обнови конфиг агентов». РАЗГРАНИЧЕНИЕ — этот скилл ГЕНЕРИРУЕТ ШАБЛОНЫ ролей и ничего не спавнит; фактический параллельный запуск субагентов делает встроенный инструмент `Workflow(...)`, разные вещи с похожим именем. Разовый многоисточниковый разбор вопроса субагентами → скилл `deep-research`.
 
 This skill manages **workflow templates** — declarative YAML configs that describe agent roles, model assignments, Ollama delegation rules, concurrency policies, and messaging conventions. It renders project-specific `AGENTS.md` files from a single source of truth so settings stay synchronized across many projects.
 
@@ -36,20 +23,17 @@ not a general-purpose shareable skill. The environmental coupling below is an
 **accepted contract, not a defect** (audit finding F-3, resolved "keep as
 personal toolkit" 2026-06-05). Revisit ALL of it before using on another machine:
 
-- **Single Windows host.** Ollama at `127.0.0.1:11434`; generative
-  `qwen3.6:27b` (default, ~17 GB) and `qwen3-coder:30b` (throughput, ~18 GB),
+- **Single Windows host.** Ollama at `127.0.0.1:11434`; генеративная модель — ТОЛЬКО
+  `qwen3.8:27b` (~17,8 ГБ; с 2026-10-24 `qwen3-coder:30b` удалена, `qwen3.6:27b` в Ollama нет),
   VLM `qwen2.5vl:7b`, embeddings `bge-m3`. Paths under
-  `~/claude-workflow-skill/` and `%LOCALAPPDATA%/`.
+  `~/.claude/skills-sync/claude-skills/workflow/` and `%LOCALAPPDATA%/`.
 - **RTX 4090, 24 GB VRAM.** The `SYSTEM_RESERVE_MB`, per-role `num_ctx`
   profiles, and the one-model-at-a-time rule are calibrated to exactly this ceiling.
   A larger-footprint model (e.g. `qwen3.6:latest` at ~23 GB on disk) would not
   stay GPU-resident here — it would spill to CPU (forbidden, #CPU-1) or OOM.
-  Which generative model to use is decided by the **Model policy** section below
-  (TWO-MODEL QUALITY-FIRST, 2026-08-23: `qwen3.6:27b` default everywhere). The
-  earlier "`qwen3-coder:30b` is the locked default" wording was superseded by that
-  decision (corrected 2026-09-24; doctrine: `references/iron-mode.md` § B.2d).
-  `scripts/gen_code.py:28` defaults to `qwen3.6:27b` since 2026-09-24 (was
-  `qwen3-coder:30b`). Passing the model as the 5th argument is still good practice (older copies).
+  Модель выбирается по разделу **Model policy** ниже: с 2026-10-24 (решение оператора, #LOC-5,
+  `references/iron-mode.md` § B.2d) — `qwen3.8:27b` для любой генерации, включая код.
+  `scripts/gen_code.py` и `ask_local.py` в опубликованной версии по умолчанию берут `qwen3.6:27b` (отстают) — модель `qwen3.8:27b` передавать явно (у `gen_code.py` — пятым аргументом).
 - **Imported HARD-LOCK rules.** Several policies (FILL THE FLEET, two-tier
   release publishing, etc.) are imported verbatim from specific projects
   (спектрометрия) and the operator's global `~/.claude/CLAUDE.md`. They encode
@@ -58,6 +42,9 @@ personal toolkit" 2026-06-05). Revisit ALL of it before using on another machine
 On different hardware / models / OS, revisit the VRAM constants
 (`SKILL_VRAM_GUARD.md`), the model policy (below), and the cross-chat queue
 paths first. Skipping that is the one way this skill misfires.
+
+> Каталог `~/.claude/skills-sync/claude-skills/workflow/` (шаблоны `workflows/`, `bootstrap.py`, `validate.py`,
+> `dispatch.py`) не публикуется: пути и команды с ним ниже в этой копии не исполнимы.
 
 ## Available workflows
 
@@ -72,13 +59,13 @@ paths first. Skipping that is the one way this skill misfires.
 
 | Command | Effect |
 |---|---|
-| `/workflow list` | List all workflow templates under `~/claude-workflow-skill/workflows/` |
+| `/workflow list` | List all workflow templates under `~/.claude/skills-sync/claude-skills/workflow/workflows/` |
 | `/workflow show <name>` | Print roles, models, policies, Ollama config for a workflow |
 | `/workflow bootstrap <name>` | Initialize current project: render AGENTS.md, create `_state/agent_*/inbox` mailboxes, optionally seed `audit/_rag/` skeletons, write `.workflow.lock.yaml` |
 | `/workflow sync` | Re-render this project's AGENTS.md from upstream workflow.yaml (preserves tier from lock) |
 | `/workflow validate` | Check this project's AGENTS.md matches its `.workflow.lock.yaml` |
 | `/workflow dispatch <role> "<task>"` | Print a dispatch sheet (subagent_type, model shorthand, run_in_background flag, inherited policies) for an `Agent(...)` call — does NOT spawn anything |
-| `/workflow install` | Copy the latest SKILL.md from `~/claude-workflow-skill/skill/` into `~/.claude/skills/workflow/` |
+| `/workflow install` | **НЕ ВЫПОЛНЯТЬ (05.11, аудит Codex L5-02):** копирование из `~/.claude/skills-sync/claude-skills/workflow/skill/` затирает канон (`~/.claude/skills/workflow` — junction на папку в рабочем облачном каталоге) файлом, который отличается от канона (на 05.11: 649 строк против 656; что новее — не установлено). Скилл обновляется правкой канона на D: и синком (§14), не копированием |
 
 ## How to invoke
 
@@ -94,7 +81,19 @@ The user's intent maps to a subcommand + workflow. When the user says something 
 
 For `bootstrap` you must always ask the user (or infer) the **cost tier** (`ECONOMY` / `BALANCED` / `MAX_QUALITY`) unless they specified it. BALANCED is the safe default.
 
-## Ollama-first delegation (MANDATORY, model policy TWO-MODEL QUALITY-FIRST 2026-08-23)
+## Ollama-first delegation (MANDATORY; model policy — ОДНА МОДЕЛЬ с 2026-10-24)
+
+> **ВНИМАНИЕ: опубликованные скрипты `scripts/` отстают от этого текста.** `gen_code.py` и `ask_local.py` по
+> умолчанию берут `qwen3.6:27b`, а `qwen3.8:27b` нет в `THINKING_CAPABLE_MODELS` в `vram_guard_reference.py`.
+> Модель передавать явно (пятый аргумент `gen_code.py`, `--model` у `ask_local.py`); отключение `think` для
+> `qwen3.8` опубликованный guard сам не выставит.
+
+> **ДЕЙСТВУЮЩАЯ ПОЛИТИКА (2026-10-24, решение оператора по письму контура локальных моделей; #LOC-5):** генеративная
+> модель одна — **`qwen3.8:27b`** — для кода (`gen_code.py`), извлечения, классификации, сводок. `qwen3-coder:30b` удалена
+> из Ollama 24.10, `qwen3.6:27b` в Ollama нет; вызов с этими именами — ошибка «model not found». Экзамен 23.10
+> (контур аудита кода): не сданы К03 письмо по шаблону,
+> К06 скрипт по CSV, К11 рерайт в научный регистр, К15 нуклид по гамма-линиям — там вывод только черновик под проверку.
+> Ниже — ИСТОРИЯ выбора модели (2026-08-23 … 2026-10-03); строки с `qwen3.6`/`qwen3-coder` как предписание не читать.
 
 > Every workflow in this skill ships with an `ollama:` block that is no longer advisory — it is the standing policy. Per user's global `~/.claude/CLAUDE.md` "Local-First (Ollama) — MAXIMUM delegation" section (locked 2026-06-03 after a verified smoke-test 20/20 entries, 0 fabrications), Claude tokens are reserved for synthesis, decisions, and tool calls. Routine extraction / classification / templated generation goes to local Ollama.
 >
@@ -112,27 +111,26 @@ For `bootstrap` you must always ask the user (or infer) the **cost tier** (`ECON
 >
 > `qwen3.6:27b` has the higher score in **every** class, so it is the default everywhere. Quality gaps: extraction 0.706 vs 0.453 (+56%), code 1.000 vs 0.786 (+27%), RU prose 0.929 vs 0.857 (+8%).
 >
-> - **`qwen3.6:27b` — default for all generative delegation.** Best score in every measured class, 0 failures in 26 calls. Mandatory where a wrong answer is expensive: metrology, finance, dosimetry, machine-parsed schemas — that is also where its lead is largest. **Thinking model** — `guarded_generate()` auto-guards `think=false` on every call (v1.9.1); if you deliberately want reasoning, pass `think=True` AND raise `num_predict`, or the answer gets truncated (see `SKILL_VRAM_GUARD.md`).
-> - **`qwen3-coder:30b` — for volume, when elapsed time becomes a real constraint.** 4× faster (136 tok/s vs 31), 0 failures in 26 calls. Sensible on large mechanical batches, and on RU prose specifically, where it gives up only 8% of score. Not a fallback for "code" as a category — `qwen3.6:27b` scores higher on code too.
-> - Both are available; neither is blocked. Choosing `qwen3-coder` is a deliberate throughput decision, not the default path.
+> - [ИСТОРИЯ до 24.10] **OVERRIDE 2026-10-03 (operator): `qwen3.8:27b` is the default for all generative delegation** (`gen_code.py`, `ask_local.py` default to it); `qwen3.6:27b` stays installed as fallback. Basis: one full A/B seed (20260824, 10 tasks) — 7/10 equal, q3.8 better on `summarize_facts` (1.00 vs 0.86), q3.6 on `log_extract` (0.74 vs 0.72), ~1.7× faster wall — NOT a statistically powered result; operator accepted without the 4-seed run. Same thinking guard as q3.6 (`THINKING_CAPABLE_MODELS`). Every statement below that says `qwen3.6:27b` default now reads `qwen3.8:27b`.
+> - [ИСТОРИЯ, модели нет в парке] **`qwen3.6:27b` — previous default for all generative delegation.** Best score in every measured class, 0 failures in 26 calls. Mandatory where a wrong answer is expensive: metrology, finance, dosimetry, machine-parsed schemas — that is also where its lead is largest. **Thinking model** — `guarded_generate()` auto-guards `think=false` on every call (v1.9.1); if you deliberately want reasoning, pass `think=True` AND raise `num_predict`, or the answer gets truncated (see `SKILL_VRAM_GUARD.md`).
+> - [ИСТОРИЯ, удалена 24.10] **`qwen3-coder:30b` — for volume, when elapsed time becomes a real constraint.** 4× faster (136 tok/s vs 31), 0 failures in 26 calls. Sensible on large mechanical batches, and on RU prose specifically, where it gives up only 8% of score. Not a fallback for "code" as a category — `qwen3.6:27b` scores higher on code too.
+> - [ИСТОРИЯ до 24.10] Both were available; neither was blocked. С 24.10 `qwen3-coder` удалена.
 > - `bge-m3:latest` — embeddings only.
 > - **Disabled**: `qwen3:4b` (failed 10/10 RAG-classify batches, 2026-06-04), `qwen3.6:latest` (superseded by `qwen3.6:27b`), `nemotron-cascade-2:30b` (7/26 calls failed incl. schema field corruption), `glm-4.7-flash:latest` (reproducible infinite generation on code review) — do not use.
-> - Aliases in rendered `AGENTS.md`: `coder`/`reasoner` → `qwen3.6:27b`; `fast` → `qwen3-coder:30b` (the alias name means throughput, not quality).
-> - **One model at a time on this box**: 24 GB card, both models ~17-18 GB — they cannot coexist, so switching evicts the resident one. Batch work by model rather than alternating call by call.
+> - Aliases in rendered `AGENTS.md` (с 24.10): `coder`/`reasoner`/`fast` → `qwen3.8:27b`. Ранее сгенерированные `AGENTS.md` с `qwen3.6`/`qwen3-coder` — устарели, перегенерировать.
+> - **One generative model at a time on this box**: 24 GB card, model ~17-18 GB; VLM `qwen2.5vl:7b` рядом с ней может не поместиться — пакеты группировать по модели, не чередовать.
 > - **The system VRAM reserve floats — do not hard-code a ceiling.** Measured the same day (2026-08-28): 2.2 GB with a quiet desktop, 4.5 GB with browser + Docker Desktop + WebView2 open. Consequence: `qwen3-coder:30b` (18.6 GB) fits *sometimes* — it was observed both resident at `size_vram` 20.2 GB and refused for lack of headroom, hours apart. `qwen3.6:27b` (17.3 GB) fits either way. Never write "model X does not fit" as a standing fact; check `GET /api/ps` → `size_vram > 0`, and let `guarded_generate()` raise if there is no room (it no longer degrades to CPU).
 > - Per-domain knowledge gaps go in `<project>/scripts/ollama/_context/<domain>_<date>.md` and are spliced into prompts — see global CLAUDE.md "Context injection for Ollama".
 
 ### Pre-flight checklist (run BEFORE every Agent/Workflow dispatch or large Read)
 
 Ask yourself these four questions. If ANY answer is yes, delegate to Ollama before consuming
-Claude tokens. Default model for all four is **`qwen3.6:27b`** (highest score in every measured
-class; local wall-clock is not a selection criterion per operator instruction). Reach for
-`qwen3-coder:30b` only when the batch is large enough that elapsed time itself is the problem:
+Claude tokens. Модель для всех четырёх — **`qwen3.8:27b`** (единственная генеративная с 2026-10-24):
 
-1. **Templated extraction?** (TSCF from PDF, fields from logs, metrics from CSV, tables from dumps) → `qwen3.6:27b` — its lead is largest here (0.706 vs 0.453). `format='json'` ONLY for a SINGLE record; multi-record extraction (table rows, N log entries) → no `format`, see caveat below.
-2. **Templated generation?** (pytest scaffolds for N items, boilerplate classes, release-notes from prior template, RU prose summaries) → `qwen3.6:27b`.
-3. **Bulk classification?** (tier docs, validity yes/no, dedup by heuristic) → `qwen3.6:27b`, **NO `format='json'`** — see caveat below. On a very large batch, `qwen3-coder:30b` is the throughput option.
-4. **Long summarization >5000 lines / >100 KB?** (raw dumps, PDF conversion, multi-page logs) → `qwen3.6:27b`, output markdown ≤200 lines.
+1. **Templated extraction?** (TSCF from PDF, fields from logs, metrics from CSV, tables from dumps) → `qwen3.8:27b`. `format='json'` ONLY for a SINGLE record; multi-record extraction (table rows, N log entries) → no `format`, see caveat below.
+2. **Templated generation?** (pytest scaffolds for N items, boilerplate classes, release-notes from prior template, RU prose summaries) → `qwen3.8:27b`; письмо по шаблону и рерайт в научный регистр — только черновик (экзамен 23.10: К03, К11 не сданы).
+3. **Bulk classification?** (tier docs, validity yes/no, dedup by heuristic) → `qwen3.8:27b`, **NO `format='json'`** — see caveat below.
+4. **Long summarization >5000 lines / >100 KB?** (raw dumps, PDF conversion, multi-page logs) → `qwen3.8:27b`, output markdown ≤200 lines; вход больше ~57 344 токенов контекста на GPU не помещается (KV q8_0 с 28.10, замер контура локальных моделей; прежние 81 920 — при q4_0) — резать на части.
 
 **Codegen sizing (LLM contour P-002, 2026-08-23):** a 400-line file needs ~10-16k output tokens. `gen_code.py` v1.3 defaults to `num_predict=16000` / `num_ctx=32768`; below that, generation is cut off mid-function (caught at exit 2, `<target>.rejected.txt` kept). Splitting the spec into smaller parts does NOT help against a thinking model — reasoning is re-spent on every part.
 
@@ -293,7 +291,7 @@ Claude must never produce partial or illustrative code.
 ```python
 import requests, json
 r = requests.post('http://127.0.0.1:11434/api/generate', json={
-    'model': 'qwen3-coder:30b',
+    'model': 'qwen3.8:27b',
     'prompt': '...',
     'stream': False,
     'format': 'json',  # force JSON-mode
@@ -347,13 +345,33 @@ import sys
 sys.path.insert(0, r"<home>\.claude\skills\workflow\scripts")
 from vram_guard_reference import guarded_generate, VramGuardFailure, GUARD_VERSION
 response = guarded_generate(
-    model='qwen3.6:27b',
+    model='qwen3.8:27b',
     prompt='...',
     priority=50,        # orchestrator=100, subagent=50, batch=10
     max_wait_s=600,
-    fmt='json', temperature=0, num_ctx=32768,   # there is NO `options=` kwarg
+    fmt='json', num_ctx=32768,   # there is NO `options=` kwarg
 )
 ```
+
+> Публикуемая копия `scripts/vram_guard_reference.py` старше (1.9.5): описанное ниже в v1.12–1.13 относится к приватной копии.
+
+**Sampling (v1.12.0, operator 2026-10-28 «Карточка везде»):** with no `temperature=` the Qwen3.8 model card is sent —
+think off: T 0.7 / top_p 0.8 / top_k 20 / presence 1.5; think on: T 1.0 / top_p 0.95 / top_k 20 / presence 0
+(`SAMPLING_CARDS` in `vram_guard_reference.py`). For card models greedy T=0 only by an explicit `temperature=0`;
+models without a card keep T=0 by default; `extra_options`
+override single card keys. `gen_code.py` runs with `think=True` + card.
+
+**Reasoning by task class (#LOC-3 table, `references/ollama-delegation-economics.md` (не публикуется) § «Производство по классам»):**
+`think=True` — code by spec, shell commands, rewrite/letter drafts. Multi-step reconciliation (chronology over two logs,
+nuclide by table) — either: think on, or off with `num_predict` ×4 (zeros were `done_reason=length`). `think` default
+(off) — extraction to JSON, summary with numbers, triage, CSV-script, needle in a long log. Diff review — any.
+`ask_local.py --think` switches it per call.
+
+**num_ctx (v1.13.0, operator 2026-10-28):** with no `num_ctx=` it is chosen by input size (`auto_num_ctx`: prompt chars /
+2.4 + images ×2048 + `num_predict` + 512, rounded up to 4096, floor 32 768, ceiling 57 344 for qwen3.8:27b); an explicit
+value is kept. `ContextTruncated` is raised when `prompt_eval_count` shows the input was silently cut (measured 28.10:
+a 51 703-token prompt at `num_ctx` 32 768 came back as 16 386 tokens with `done_reason=stop`) — split the input (#LOC-6).
+`gen_code.py` / `ask_local.py --num-ctx` default to auto.
 
 Raw `requests.post('http://127.0.0.1:11434/api/generate', ...)` is FORBIDDEN
 except in:
@@ -403,7 +421,7 @@ Wire in `~/.claude/settings.json`:
 The concrete tool implementing "Claude writes the spec, Ollama writes the code". Run:
 `python ~/.claude/skills/workflow/scripts/gen_code.py <spec.md> <out.py> [num_predict=6000] [num_ctx=16384]`
 
-Claude authors `<spec.md>` (a `.md` — the `delegation_guard` hook passes it); `qwen3-coder:30b`
+Claude authors `<spec.md>` (a `.md` — the `delegation_guard` hook passes it); `qwen3.8:27b`
 generates the code via `guarded_generate` (imported from the sibling `vram_guard_reference.py`, so the
 harness is self-contained — no cross-skill path); the helper strips Markdown code-fence markers and
 writes `<out.py>`. Validate with `py_compile` + smoke. Consuming skills call this harness directly —
@@ -422,31 +440,31 @@ After `/workflow bootstrap`, the rendered `AGENTS.md` §5 contains the per-workf
 
 ## Execution model
 
-The skill is a **thin dispatcher** over Python scripts in `~/claude-workflow-skill/scripts/`. To execute a subcommand:
+The skill is a **thin dispatcher** over Python scripts in `~/.claude/skills-sync/claude-skills/workflow/scripts/`. To execute a subcommand:
 
 ```bash
 # bootstrap (renders AGENTS.md AND .claude/agents/agent-{a,b,c,e}-*.md — D is a main-loop role, no subagent file)
-python ~/claude-workflow-skill/scripts/bootstrap.py \
+python ~/.claude/skills-sync/claude-skills/workflow/scripts/bootstrap.py \
     --workflow multi-agent-strategist \
     --tier BALANCED \
     --project-name "$(basename "$PWD")"
 
 # sync (re-render AGENTS.md + .claude/agents/*.md from existing lock)
-python ~/claude-workflow-skill/scripts/bootstrap.py --update
+python ~/.claude/skills-sync/claude-skills/workflow/scripts/bootstrap.py --update
 
 # validate
-python ~/claude-workflow-skill/scripts/validate.py
+python ~/.claude/skills-sync/claude-skills/workflow/scripts/validate.py
 
 # dispatch sheet — prints subagent_type / model / run_in_background / policies
 # for the given role + task. Output is markdown that a Claude main loop can read
 # to fill in an Agent(...) tool call. Does NOT spawn anything.
-python ~/claude-workflow-skill/scripts/dispatch.py A "Fix BUG-21 sloped continuum"
+python ~/.claude/skills-sync/claude-skills/workflow/scripts/dispatch.py A "Fix BUG-21 sloped continuum"
 
 # list workflows
-ls ~/claude-workflow-skill/workflows/
+ls ~/.claude/skills-sync/claude-skills/workflow/workflows/
 
 # show workflow YAML
-cat ~/claude-workflow-skill/workflows/multi-agent-strategist/workflow.yaml
+cat ~/.claude/skills-sync/claude-skills/workflow/workflows/multi-agent-strategist/workflow.yaml
 ```
 
 Always run the corresponding script via the Bash tool — do NOT inline Python interpretation. The scripts handle Jinja2 rendering, file scaffolding, and lock file management deterministically.
@@ -454,7 +472,7 @@ Always run the corresponding script via the Bash tool — do NOT inline Python i
 ## Workflow structure
 
 ```
-~/claude-workflow-skill/
+~/.claude/skills-sync/claude-skills/workflow/
 ├── workflows/
 │   └── <name>/
 │       ├── workflow.yaml                  # SSOT: roles, models, Ollama, policies, RAG
@@ -623,15 +641,15 @@ workflow.yaml carries a `# Models last verified: <date>` comment next to
 
 ## Updating workflows across projects
 
-1. Edit `~/claude-workflow-skill/workflows/<name>/workflow.yaml`.
+1. Edit `~/.claude/skills-sync/claude-skills/workflow/workflows/<name>/workflow.yaml`.
 2. Commit + push.
-3. In each consuming project: `git pull` (in the workflow repo) then `python ~/claude-workflow-skill/scripts/bootstrap.py --update` to re-render that project's AGENTS.md.
+3. In each consuming project: `git pull` (in the workflow repo) then `python ~/.claude/skills-sync/claude-skills/workflow/scripts/bootstrap.py --update` to re-render that project's AGENTS.md.
 4. Diff the regenerated AGENTS.md; commit.
 
 ## Creating a new workflow
 
 ```bash
-cd ~/claude-workflow-skill/workflows/
+cd ~/.claude/skills-sync/claude-skills/workflow/workflows/
 cp -r multi-agent-strategist my-new-workflow
 # edit my-new-workflow/workflow.yaml
 # adjust templates/ if structure changes

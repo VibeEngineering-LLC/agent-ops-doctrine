@@ -6,7 +6,7 @@ carries only a 4-line summary + a pointer here.
 
 **What IRON MODE is.** In this skill's execution model Claude is a *dispatcher / architect*,
 not a coder. Implementation (writing/editing code, diffs, patches, tests) is delegated to
-Ollama `qwen3-coder:30b` via the `gen_code.py` harness: Claude authors the spec, Ollama
+Ollama `qwen3.8:27b` via the `gen_code.py` harness: Claude authors the spec, Ollama
 writes the code. The lock below is the verbatim behavioural contract; the hooks enforce it
 at the platform layer (fail-open — a hook bug never blocks normal work, it just lets the
 request through). This is the skill's defining discipline, imported into every rendered
@@ -138,7 +138,7 @@ Wire in `~/.claude/settings.json`:
 The concrete tool implementing "Claude writes the spec, Ollama writes the code". Run:
 `python ~/.claude/skills/workflow/scripts/gen_code.py <spec.md> <out.py> [num_predict=6000] [num_ctx=16384]`
 
-Claude authors `<spec.md>` (a `.md` — the `delegation_guard` hook passes it); `qwen3-coder:30b`
+Claude authors `<spec.md>` (a `.md` — the `delegation_guard` hook passes it); `qwen3.8:27b`
 generates the code via `guarded_generate` (imported from the sibling `vram_guard_reference.py`, so the
 harness is self-contained — no cross-skill path); the helper strips Markdown code-fence markers and
 writes `<out.py>`. Validate with `py_compile` + smoke. Consuming skills call this harness directly —

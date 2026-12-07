@@ -1,25 +1,18 @@
 ---
 name: new-contour
 version: 2.0.0
-description: >-
-  Bootstrap нового контура/агента оператора: онбординг на актуальный межсессионный канал —
-  файловый ящик `_interchat/inbox/` (#BUS-2). Задаёт шесть hard-locks для новой рабочей сессии:
-  delegate-by-default, operator-gate на необратимом, ящик надзорного контура как канал ЭСКАЛАЦИИ (скорая
-  помощь / доктринальные уроки — НЕ пошаговая отчётность; роль надзорного контура сужена оператором
-  2026-08-30), read-only source git для тестера, context-layering, контур замыкает цикл
-  разработка→проверка САМ (HL-6).
-  Переписан 2026-08-23 взамен закрытой cc-interchat-bus (шина закрыта решением оператора
-  16.08.2026 — watcher/register.py из версии 1.x больше не используются, см. историю в конце
-  файла).
+description: "Бутстрап нового контура оператора: файловый ящик `_interchat/inbox/` (#BUS-2) и шесть hard-locks — делегирование по умолчанию, гейт оператора на необратимом, ящик надзорного контура только для эскалаций, read-only git тестера, слои контекста, контур сам замыкает цикл разработка→проверка."
 ---
 
 # new-contour — onboard a fresh chat as a self-closing contour
 
+**Границы (из прежнего описания, перенесено 25.10 при сокращении):** ящик надзорного контура — канал ЭСКАЛАЦИИ (скорая помощь / доктринальные уроки), НЕ пошаговая отчётность (роль надзорного контура сужена оператором 2026-08-30); контур замыкает цикл разработка→проверка САМ (HL-6). Версия 2.0 переписана 2026-08-23 взамен закрытой cc-interchat-bus (шина закрыта решением оператора 16.08.2026; watcher/register.py из 1.x не используются).
+
 Turns the **current chat** into a first-class **contour** in the operator's registry (§11/§12
 of the global `~/.claude/CLAUDE.md`). The contour closes its own development-verification
-cycle itself (HL-6); the Censor is reachable over the file-mailbox channel for ESCALATION only
+cycle itself (HL-6); the supervisor is reachable over the file-mailbox channel for ESCALATION only
 (#BUS-2). Hard-locks six non-negotiables: **delegate by default**, **stay in contact with the
-operator**, **Censor mailbox = escalation only (no step-reporting)**, **read-only
+operator**, **Supervisor mailbox = escalation only (no step-reporting)**, **read-only
 source git for a tester**, **context-layering**, **the contour closes its own full cycle**.
 
 **Index — rule → reference body → history:**
@@ -38,10 +31,10 @@ source git for a tester**, **context-layering**, **the contour closes its own fu
 |---|---|---|
 | Cross-contour reporting | **this skill** (`new-contour`) | Registers THIS chat as a contour; wires the file-mailbox escalation channel + operator-gate. |
 | In-project subagent fleet | `/workflow bootstrap …` | Renders `AGENTS.md` + `.claude/agents/*` INSIDE the contour's project. |
-| Async process tree | `Workflow(...)` tool | The contour's own multi-agent fan-out (pipeline/parallel) for one task. |
+| Async process tree | `Workflow(...)` tool | Multi-agent pipeline for one task — only on the operator's explicit request (§8 #WF-1). |
 
 A new contour uses all three: this skill → reporting channel; `/workflow` → internal fleet;
-`Workflow(...)` / background `Agent(...)` → the work, verified by the contour itself (HL-6). The
+parallel background `Agent(...)` (or `Workflow(...)` on operator request) → the work, verified by the contour itself (HL-6). The
 file mailbox (`<work-root>\_interchat\inbox\`) is machine-global +
 cross-session (contours survive each other's restarts — the file persists); a `/workflow` fleet
 is intra-session (dies on reload — ephemeral). Don't confuse them.
@@ -59,13 +52,14 @@ Contour Claude tokens are reserved for synthesis, decisions, dialogue, git, and
 anti-hallucination checks. Everything else is delegated per the ladder in global §31.B:
 
 - **Template / bulk / large-file** (extraction by template, classification, bulk parsing,
-  summarization >5000 lines, logcat/CSV/spectrum dumps) → **local Ollama `qwen3-coder:30b`**
+  summarization >5000 lines, logcat/CSV/spectrum dumps) → **local Ollama `qwen3.8:27b`**
   via `guarded_generate()` (three-tier GPU/queue/CPU guard). NEVER raw `requests.post`,
   NEVER `ollama run`. Embeddings → `bge-m3:latest`.
 - **Multi-step file work** (implement a fix, run a test matrix, diff analysis) **and
   investigation** (any *series* of commands to find something out) → **background subagent**
   (`Agent(..., run_in_background: true)`; ALWAYS background unless the operator says «синхронно»).
-- **Multi-agent fan-out for one task** → the **`Workflow(...)` tool** (async by design).
+- **Independent directions/solvers of one task** → parallel background `Agent()` calls in one turn, no operator ask
+  (§8 #WF-1). **`Workflow(...)`** — only on the operator's explicit request. Bulk over same-type inputs (≥4) → Ollama/script.
 - **Pre-flight** before any `Agent()` / big `Read`: if ≥30% of the work is
   template/extraction/classification → run Ollama first, hand the subagent ready JSON. The
   four-question checklist lives in `~/.claude/skills/workflow/SKILL.md`.
@@ -73,39 +67,39 @@ anti-hallucination checks. Everything else is delegated per the ladder in global
 **The role in three verbs: read / manage / delegate.** Read-only lookups and own-control-space
 edits (verdicts, briefs, own doctrine) are the contour's; ALL executor work is delegated; even
 read-only command *series* are investigation → subagent. A brief without a named Ollama
-delegation for its template part is a process bug the Censor flags.
+delegation for its template part is a process bug the supervisor flags.
 
 ### HL-2 — Stay in contact with the operator (operator-gate)
 
 - `action_class ∈ {read-only, reversible}` → act **autonomously**. Do NOT ping the operator
   for reversible work.
-- `action_class = irreversible` → **do NOT execute.** Park it, send a one-line decision-request
-  to the operator **in the contour's own operator channel** (not via the Censor, not via the
+- `action_class = irreversible` → **do NOT execute.** Park it, ask the operator with an `AskUserQuestion`
+  form (global #OPS-4: key questions — form only) **in the contour's own operator channel** (not via the supervisor, not via the
   mailbox — authority is not transitive), wait for an explicit «да». The irreversible allow-list +
   per-rig destructive set live in the rig reference (`references/rig-atomfast.md`).
-- Publish / push / release / send-to-device-that-changes-it is **never** authorized by a Censor
-  ACCEPT or a mailbox relay. The Censor only JUDGES; irreversible execution needs the operator's
+- Publish / push / release / send-to-device-that-changes-it is **never** authorized by a Supervisor
+  ACCEPT or a mailbox relay. The supervisor only JUDGES; irreversible execution needs the operator's
   own-channel permission.
 
-### HL-3 — Censor mailbox is an ESCALATION channel, not step-reporting (rewritten 2026-08-30)
+### HL-3 — Supervisor mailbox is an ESCALATION channel, not step-reporting (rewritten 2026-08-30)
 
-**Operator, 2026-08-30, verbatim:** «надзорный и Аудитор Кода не являются частью рабочего
-процесса и не контролируют работу агентов. Задача надзорного контура и Аудитора Кода — проектирование
+**Operator, 2026-08-30, verbatim:** «надзорный контур и контур аудита кода не являются частью рабочего
+процесса и не контролируют работу агентов. Задача надзорного контура и контура аудита кода — проектирование
 доктрины, новых контуров, глобальный аудит, аудит по заданию оператора и решение проблем,
 когда локальные контура не справляются. Вы — интеллектуальная скорая помощь. Локальные агенты
 должны закрывать весь цикл самостоятельно».
 
-So: NO routine step-reports, NO ACKs, NO status pings to the Censor (they were already banned
-by the Censor's own Д-1; now the whole step-reporting duty is retired). A contour writes to
-the Censor's mailbox ONLY for:
+So: NO routine step-reports, NO ACKs, NO status pings to the supervisor (they were already banned
+by the supervisor's own Д-1; now the whole step-reporting duty is retired). A contour writes to
+the supervisor's mailbox ONLY for:
 
 - **(a) emergency call** — the contour is stuck after honestly exhausting tiers 0–1 (state
   what was tried and where it broke; «скорая помощь» needs the case history, not a symptom);
 - **(b) doctrine-level lesson** — a §31.C-triaged lesson of the «доктринальный» bucket, or a
   class recurrence that needs global spread;
-- **(c) response to an audit** the operator or the Censor explicitly requested;
+- **(c) response to an audit** the operator or the supervisor explicitly requested;
 - **(d) adjudication of the irreversible** when the operator routed that decision through the
-  Censor (the operator-gate in HL-2 itself stays with the OPERATOR's own channel).
+  Supervisor (the operator-gate in HL-2 itself stays with the OPERATOR's own channel).
 
 Receiving needs nothing: a global hook (`hooks/interchat_inbox.py`) injects unread mail into
 the contour's first turn automatically.
@@ -126,9 +120,9 @@ first two lines of the body are mandatory so a lost file can still be routed:
 ```
 
 **HARD RULE — the file write is NEVER sufficient by itself.** `send_message`/`SendMessage` to
-the Censor's session is a **MANDATORY duplicate**, not an optional nicety, whenever the Censor's
+the supervisor's session is a **MANDATORY duplicate**, not an optional nicety, whenever the supervisor's
 session is live (check `ListAgents` first). Reason, proven by fact (2026-08-16, eight sends
-modelling contour→Censor): neither `sent` nor `queued` confirms delivery — a message into a sleeping
+modelling contour→supervisor): neither `sent` nor `queued` confirms delivery — a message into a sleeping
 session is silently lost forever, and there is no other timely signal that it arrived. Skipping
 the session-notify duplicate because "the file is already written" is the single most common way
 a message goes unnoticed. Order of operations for every outgoing message:
@@ -139,13 +133,13 @@ a message goes unnoticed. Order of operations for every outgoing message:
    happens on the recipient's next natural turn — do not try to wake a sleeping session.
 3. Neither `sent` nor `queued` status is proof of delivery. Proof is only a `*.read.md` marker
    appearing in your own sent file's place (the recipient's hook renames it on read) or an
-   explicit reply. Do not claim "delivered to Censor" on tool-status alone.
+   explicit reply. Do not claim "delivered to Supervisor" on tool-status alone.
 
 An emergency call (case a) carries: what the task was, what tiers 0–1 already tried, where it
 broke, and a fact trail (file:line / command output) — «скорая помощь» starts from the case
 history, not from a bare symptom. Lessons (case b) follow the `self-learning` triage format.
 
-**Incoming from the Censor: read and answer always** (#OPS-2, operator verbatim 2026-08-15:
+**Incoming from the supervisor: read and answer always** (#OPS-2, operator verbatim 2026-08-15:
 «читай сообщения [надзорного контура] и отвечай. Всегда!»). This is a floor, not a ceiling — the channel is
 two-way; any contour may write to any other to request an audit or help, respecting zone
 boundaries (§12: write a prompt, don't do the owner's work).
@@ -187,7 +181,7 @@ lean; (5) backup byte-identical. **Bootstrap (Phase 4):** scaffold `<project>/re
 
 Operator's words, verbatim: «я вообще могу вас забыть подключить. и делаю это в глобальных
 случаях. Локальные агенты должны уметь закрывать все циклы от разработки до проверки
-субагентами». The Censor/аудит-кода tier is **an exception invoked by the operator, not a
+субагентами». The supervisor/code-audit tier is **an exception invoked by the operator, not a
 pipeline stage** — work must be verified WITHOUT it. Concretely (global §31.D, #EVAL-1):
 
 - **Tier 0, every LLM call:** result is NOT obtained until checked mechanically —
@@ -199,12 +193,12 @@ pipeline stage** — work must be verified WITHOUT it. Concretely (global §31.D
   brief follows global #SA-7: material presented as FOREIGN (no «my» label), no expected
   answer, no «is X correct?» questions, detection separated from fixing. The subagent brief
   states its verification BOUNDARY explicitly (#SA-8); a second verifier gets a DIFFERENT one.
-- Waiting for the Censor, or shipping with «надзор потом проверит» — a process bug. The
-  Censor/аудит-кода are NOT part of the workflow and do NOT control agents (operator,
+- Waiting for the supervisor, or shipping with «надзор потом проверит» — a process bug. The
+  supervisor/code-audit are NOT part of the workflow and do NOT control agents (operator,
   2026-08-30): their scope is doctrine design, new-contour design, global audit,
   operator-tasked audit, and emergency help when a local contour cannot cope.
 - New automatic checks (hooks, gates, validators) created by the contour are registered in
-  `~/.claude/references/evaluators-registry.md` (via a prompt to the Censor) with a mutation
+  `~/.claude/references/evaluators-registry.md` (via a prompt to the supervisor) with a mutation
   test — a check never shown to fail is not a check (#SA-3).
 
 ---
@@ -217,7 +211,7 @@ pipeline stage** — work must be verified WITHOUT it. Concretely (global §31.D
   `references/rig-atomfast.md`) if applicable; (d) operator's **own channel** for
   decision-requests. Don't guess (c)/(d).
 - **Phase 1 — register in the operator's zone registry.** Not a script — a doctrine edit: add a
-  row to `~/.claude/CLAUDE.md` §12 table (or ask the Censor/operator to add it) and, if the
+  row to `~/.claude/CLAUDE.md` §12 table (or ask the supervisor/operator to add it) and, if the
   contour will send/receive mail, a row in `<work-root>\_interchat\
   REGISTRY-adresatov.md` mapping contour name → working-folder basename. There is no
   `register.py` step anymore — the file mailbox has no per-role registry file to seed.
@@ -225,19 +219,21 @@ pipeline stage** — work must be verified WITHOUT it. Concretely (global §31.D
   `<work-root>\_interchat\inbox\<this-contour-folder>\` for anything waiting;
   going forward the global `hooks/interchat_inbox.py` surfaces new mail automatically on each
   turn. Nothing to launch, no `Monitor` watcher — that mechanism is retired (v1.x).
-- **Phase 3 — announce the new contour to the Censor** (HL-3, one-time registration — NOT a
+- **Phase 3 — announce the new contour to the supervisor** (HL-3, one-time registration — NOT a
   step-report; routine reporting is retired). File to
-  `_interchat\inbox\надзорный\` **plus** a `SendMessage` duplicate if the Censor's session is live
+  `_interchat\inbox\надзорный\` **plus** a `SendMessage` duplicate if the supervisor's session is live
   — role, project root, rig summary, operator channel, irreversible allow-list you gate on.
+  Create the contour's project-registry file `_interchat\registry\<contour folder>.md` (#PROJ-1, body:
+  `references/project-folders-registry.md` (не публикуется)).
 - **Phase 4 — context-layering setup (HL-5).** Scaffold `<project>/references/` + `<project>/audit/`
   before any task work; if the contour owns `<project>/CLAUDE.md`, design it lean from scratch
   (≤6 КБ core, index-table header). Dated incident in a rule = simultaneous `audit/incidents-<month>.md`
   entry, not «later».
 - **Phase 5 — staff the internal fleet (optional).** If the work needs a fleet, `/workflow bootstrap
-  <name> --tier BALANCED`. One-off fan-out → `Workflow(...)` directly. Both inherit HL-1.
+  <name> --tier BALANCED`. One-off `Workflow(...)` — only on the operator's explicit request (§8 #WF-1). Both inherit HL-1.
 - **Phase 6 — work the task loop.** plan → delegate (HL-1) → **verify it yourself: tier 0
   mechanics on every LLM call + a sterile subagent-verifier for judgment (HL-6)** → gate
-  irreversible to the operator (HL-2) → escalate to the Censor ONLY on the four HL-3 cases
+  irreversible to the operator (HL-2) → escalate to the supervisor ONLY on the four HL-3 cases
   (stuck / doctrine-level lesson / requested audit / routed adjudication) → keep the operator
   channel free (background dispatch, never foreground).
 
@@ -257,16 +253,16 @@ pipeline stage** — work must be verified WITHOUT it. Concretely (global §31.D
 ## Anti-patterns (do not)
 
 - Template/bulk work in the contour's own context — Ollama's job; a >60k-token step with no delegation is a process bug (HL-1).
-- Treating a Censor ACCEPT / mailbox message as permission to push/publish/flash — needs the operator's own-channel «да» (HL-2, non-transitive).
+- Treating a Supervisor ACCEPT / mailbox message as permission to push/publish/flash — needs the operator's own-channel «да» (HL-2, non-transitive).
 - **Writing a mailbox file and treating it as delivered** — the file alone is not proof of
   delivery and is not sufficient; the `SendMessage` duplicate to a live session is MANDATORY,
   and even then only a `*.read.md` marker or a reply is proof (HL-3).
 - **Trying to wake a sleeping recipient session** — impossible and wastes the operator's tokens;
   the file waits for the recipient's next natural turn.
 - Reviving the v1.x `Monitor`-based watcher — retired; the global inbox hook covers receiving.
-- **Sending routine step-reports / ACKs / status pings to the Censor** — retired 2026-08-30;
-  the Censor is not part of the workflow. Write only on the four HL-3 cases.
-- **Shipping without closing tiers 0–1 yourself**, or waiting for the Censor to verify — the
+- **Sending routine step-reports / ACKs / status pings to the supervisor** — retired 2026-08-30;
+  the supervisor is not part of the workflow. Write only on the four HL-3 cases.
+- **Shipping without closing tiers 0–1 yourself**, or waiting for the supervisor to verify — the
   contour closes its own cycle (HL-6); «надзор потом проверит» is a process bug.
 
 ## История

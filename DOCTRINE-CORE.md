@@ -10,7 +10,7 @@ maintainer's Claude Code setup. Project-specific skills (domain data pipelines, 
 infrastructure, hardware firmware for specific devices) are intentionally excluded — this is the
 transferable operating layer, not the product work built on top of it.
 
-Last synchronized with the private core: 2026-10-03. Thresholds marked "assigned, not measured"
+Last synchronized with the private core: 2026-12-07. Thresholds marked "assigned, not measured"
 are working values that have not yet been validated by measurement — treat them as such.
 
 ---
@@ -115,30 +115,38 @@ summarizing anything above ~200 lines / ~15 KB. The priority is reliability and 
 not token savings. Route every call through one guarded wrapper (GPU check → queue → loud
 refusal) with a structured output format.
 
-**Size thresholds:** delegate from ~10 KB / ~150 lines; below ~5 KB — do it yourself, the
-round-trip overhead isn't worth it. 5–10 KB before a first failure is a grey zone: the executor
-decides, and states the reason in one line in the turn report. **Two consecutive failures on a
-delegated task → stop delegating it, do it yourself.** Already after the **first** failure, go
-solo if the input is under 10 KB **or** the failure was a hallucination on critical data
-(metrology, finance, dosimetry-grade numbers). "The model doesn't know X" → first add a context
-file, don't abandon the rung.
+**Size thresholds:** delegate from ~4 KB / ~60 lines (code from 25 lines, below); under ~3 KB — do
+it yourself, the round-trip overhead isn't worth it; in between the executor decides and states the
+reason in one line. **Two consecutive failures on a delegated task → stop delegating it** (before
+going solo, a cheap external model API is an allowed next try if the data may leave the machine).
+**Go solo at once** on a hallucination in critical data (metrology, finance, dosimetry). An
+infrastructure failure (empty reply, HTTP error, timeout, GPU-guard refusal) gets one retry.
+"The model doesn't know X" → first add a context file, don't abandon the rung.
+
+**Code from 25 lines is not a job for a paid subagent:** spec → local code generation → mutational
+acceptance (§12) → splicing the fragment in with an expected-hash check. A subagent is for judgment
+only (someone else's code, debugging), with the reason in the brief. A write gate should count code
+lines **cumulatively per file per session**, not per call; splitting an edit series or spreading code
+over several files to stay under the threshold is a bypass. An "orchestrator" role means deciding,
+distributing and accepting — it is not by itself a ban on writing short code.
 
 **Never through the local model:** file edits, "do / don't" decisions, commits, communication
 with the user.
 
 **Default model: quality first.** For any generation — code included — use the local model that
-scored best on your own measured task classes and fits the GPU; a faster specialised coder model
-only for throughput on large batches, with the reason in one line. When the default is switched
-before a full re-measurement, say so next to it ("measurement incomplete") and keep the previous
-default installed as the fallback. Name the model explicitly in the call even when a helper has a
-default.
+scored best on your own measured task classes and fits the GPU; keeping a single generative model
+avoids swapping on one card. Name the classes it failed in your own exam — output there is a draft.
+When the default is switched before a full re-measurement, say so next to it. Name the model
+explicitly in the call even when a helper has a default.
 
-**The local model produces; it does not grade.** Trust it for code and scripts only through
-acceptance of the *artifact* (tests red first, then mutations — §12). Don't trust it to grade,
-to label records, or to extract/summarize material that will serve as evidence, until the
-evaluator registry (§22) shows ≤5% false acceptances over at least 60 bad samples (assigned,
-not measured). Where the answer is "no", a cloud verifier is legitimate at once — that is not a
-violation of "work at the lowest rung" (§13).
+**The local model produces; it does not grade.** Code goes through acceptance of the *artifact*
+(tests red first, then mutations — §12). Extraction, summaries and letter drafts are tried on the
+local model first, as drafts: every fact that travels further is checked mechanically against the
+source, and numbers come from a script or the source, not from the model's digest. Don't trust it to
+judge "is this correct" or to label records that drive decisions until the evaluator registry (§22)
+shows ≤5% false acceptances over at least 60 bad samples (assigned, not measured). Where the answer
+is "no", a cloud verifier is legitimate at once — that is not a violation of "work at the lowest
+rung" (§13).
 
 **A local-model crash is a significant event, always.** Any failure of a delegated call — a
 guard refusal, HTTP error/timeout, invalid JSON under a JSON format, an empty response, "I don't
@@ -201,6 +209,8 @@ the user's explicit "yes" (§20).
   Deferring this update is itself a process bug.
 - After killing a background process that had worker children, find and kill the orphaned
   children by PID yourself — killing the parent does not reliably take them down.
+- A session cleans up its own processes: background ones are stopped at the end of the run (verified
+  by a process query), or named in the report as "left running: pid, why".
 - Check the exit code of **every** step of a chained shell command; don't rely on `set -e`
   semantics in an agent shell tool — a failed middle step can be followed by "success" output.
 
@@ -459,7 +469,15 @@ applies" fields.
 parsing.
 
 **Rung 2 — a local/cheap model** for text parsing, classification, templated extraction,
-summarization.
+summarization. Cheap external model APIs may sit on this rung next to the local one, only for data that
+is allowed to leave the machine. Rung-2 work that the agent would otherwise do itself or hand to a
+rung-3 subagent goes to the external API **at once**, without waiting for the local model (data
+permitting); the draft is taken as the base, and discarding it needs a recorded reason. Before
+dispatching a subagent for design work or at the user's request, get such a draft first and give the
+subagent only what the draft did not close. A second sterile pass and live hardware work are not
+affected, and an external draft never replaces a sterile pass. Threshold (assigned, not measured):
+with 10 or more rung-2/3 events in 7 days, external calls are at least 0.2 of local calls + external
+calls + subagent launches; below that, report the share and the reason.
 
 **Rung 3 — a capable subagent**, reserved for steps that genuinely need judgment along the way.
 A task that pulls toward rung 3 is first tried honestly on rung 2 (except where §4 says the local
@@ -473,12 +491,14 @@ two passes before an irreversible action, or a failure of 3b. **3d** — the hig
 only on the user's request or after a 3c failure. Climb only after a named failure of the lower
 tier; a gate hook can enforce the explicit parameter.
 
-**Rung 4 — a multi-agent fan-out** (a workflow of paid subagents in parallel), **only on the
-user's explicit request** (quote the request in the report), for genuinely independent
-intellectual perspectives (adversarial verification, a judging panel) — never as the default for
-bulk, templated, classification or file-walking work, which goes to the local model. One exploratory subagent is fine; a fan-out is
-not, and a **series** of ≥2 separate subagent dispatches with the same task template in one turn
-counts as a fan-out. Two sterile passes with *different* boundaries (§12) are not a fan-out.
+**Rung 4 — a multi-agent workflow**, **only on the user's explicit request** (quote the request in
+the report). A **bulk fan-out** — 4 or more subagent dispatches in one turn with the same brief,
+differing only in the item of a homogeneous set — is a violation: that work belongs on rungs 1–2.
+Different questions, hypotheses or approaches to one task are **not** a fan-out, even when the briefs
+share a template: independent tasks run in parallel in the background without asking, each with its
+own output file (and its own worktree/branch when they touch a repository); a dependency between
+them is named in one line in the dependent brief, and that one waits. Two sterile passes with
+*different* boundaries (§12) are not a fan-out.
 
 **No capable-model subagents inside a loop or any cyclic run.** Mechanics → script (rung 1),
 judgment → local model (rung 2). The capable model works *before* the cycle (contract, spec,
@@ -701,6 +721,9 @@ non-ASCII, assume by default that text is **not** ASCII:
   hook ever reads it, and the hook exits 0 looking clean. Use raw strings or forward slashes;
   build payloads in Python (`json.dumps`) or with the file-write tool.
 
+- Commands handed to the **user** to run on Windows are PowerShell only (a PowerShell code block,
+  cmdlets); no POSIX-shell forms. This does not restrict the agent's own shell calls.
+
 Full body: [references/windows-encoding.md](references/windows-encoding.md).
 
 ## 18. Writing files: scripts vs everything else
@@ -734,6 +757,8 @@ When several long-lived agent sessions run in parallel, each with its own area:
 - **A skill or tool with no owner entry in the registry is the supervisory role's.** "Nobody's
   means yours": read it, use it, add reference facts to it; changes to its method are handled
   like any other area's (a notice to the owner as soon as a real owner appears).
+- **Each agent keeps a registry of its own projects** and updates it in the same turn; "whose project
+  is this" is answered by a script over the registries, which also reports orphaned and broken entries.
 - **You may ask any agent for audit or help** within these boundaries — you write the question,
   you don't do their work.
 - **Every outgoing inter-session message is a file** in the recipient's inbox folder (folder name =
@@ -818,6 +843,55 @@ number of transcripts), not the FORM of the text.** In three consecutive rounds,
 passes bypassed every form rule with a variation of form, while the adversarial subagent worked
 reliably as a defect *detector* each time. Where no fact is available, refuse strictly on anything
 unrecognized; stop refining such a gate after the **second** non-converging round.
+
+## 23. Foreign code is audited before it is installed or run
+
+Packages, binaries, cloned repositories, tool servers, plugins: download without executing → static
+analysis → a sterile pass → install only at "suspicious 0, unchecked 0". The user's "yes" does not
+replace the audit. A new version is a new audit. A security-scanning plugin's findings are hypotheses
+until checked against the code; it does not apply patches by itself.
+
+## 24. Delete only to the recycle bin
+
+Any deletion by any agent goes to the recycle bin; `rm` / `del` / recursive-remove calls are a
+violation. Checkable artifact: the path is gone **and** the bin has one more item with the same name
+and original folder. Own files are moved and deleted by their owner, after a thorough check. This is
+stricter than, and comes on top of, the confirmation rules in §12.
+
+## 25. Proportionality: significance, risk, price
+
+Two cases come before scoring. **A trifle** — one edit in your own file that changes no behaviour,
+with no earlier record of the same defect — is done at once, without scoring or a log entry.
+**Cannot be removed** — an invariant demands removal but the means are outside your control (foreign
+code, a harness ban): ask the user with the structured form (§1), work around it and record it until
+answered; a one-off "yes" is not acceptance of the risk.
+
+A defect found in your own area (and the measure against its class) is fixed or accepted on three
+scales: significance, risk (search for repeats over 90 days), price (how much has to be touched).
+Low significance at medium or high price → accept the risk; a repeat of the class raises significance
+to at least medium; high significance may be accepted only by the user. This does not apply to what
+the user ordered, to mandatory checks or to safety invariants. Another agent's area → a prompt to the
+owner (§19). An accepted risk is an entry in a risk log **before** the report, reviewed within 90
+days; without the entry the defect was missed, not accepted. A **new rule or check** is added only
+with a "significance, risk, price" line (price includes the permanent part: instruction bytes, hook
+firings, false blocks) and a payback measurement after 90 days; if it did not pay off, simplify or
+remove it.
+
+## 26. Knowledge first
+
+Before an external number, norm, method, property of an instrument or tool, and before a design
+decision: search your own domain library first, then the web; model memory is not a source. Check web
+findings against the library and name any discrepancy. A subagent brief names the library section and
+the command; the report carries a "knowledge: …" line backed by an actual search call — except when
+the library has no relevant section, in which case the line says exactly that.
+
+## 27. Other AI chats may be used to find sources, never to receive anything private
+
+Only without signing in, only in an isolated browser (never the user's own), only with a general
+question. Never send — verbatim or paraphrased — personal data, finances, medical matters, secrets, or
+anything unpublished (code, data, ideas, decisions, vulnerabilities, network details, orders,
+correspondence); when in doubt, don't send. The answer is a hypothesis until the primary source has
+been opened. Checkable artifact: an "external AI: …" line in the report.
 
 ## Anti-hallucination, throughout
 

@@ -41,7 +41,7 @@ Changes:
 
 Scripts unchanged.
 
-NOT pushed (new-contour public-repo push remains operator-gated; Censor control-space
+NOT pushed (new-contour public-repo push remains operator-gated; Supervisor control-space
 stays private per 2026-06-14).
 
 ## v1.4.0 — 2026-06-15 — sentinel-probe in watch.py + machine-global stall watchdog
@@ -87,7 +87,7 @@ Changes:
 Both changes smoke-tested against the LIVE bus 2026-06-15 (watchdog correctly flagged
 the stalled role STALLED with the right marker + log line; probe test PASS).
 
-NOT pushed (new-contour public-repo push remains operator-gated; Censor control-space
+NOT pushed (new-contour public-repo push remains operator-gated; Supervisor control-space
 stays private per 2026-06-14).
 
 ## v1.3.0 — 2026-06-06 — HL-5: source git read-only, a tester works only in a clone
@@ -140,7 +140,7 @@ What this adds on top of the existing HL-1 delegate-by-default:
   part may fan out further; a sub-orchestrator inherits read/manage/delegate). A
   brief that omits the Ollama delegation for its template part is a process bug.
 
-Real self-correction that motivated the lock (censor contour, 2026-06-06): a CI-RED
+Real self-correction that motivated the lock (supervisory contour, 2026-06-06): a CI-RED
 root-cause for a supervised repo was run by hand through `gh run list` /
 `gh run view --log-failed` / `gh api contents` instead of being delegated to a
 subagent returning a digest. Recorded in SKILL.md HL-1 as the reference anti-pattern.
@@ -165,7 +165,7 @@ operator UI surfaces background tasks by description, and a generically-named
 watcher is indistinguishable from any other Monitor task, so the operator
 cannot verify-by-glance that "mail" is running.
 
-Real failure mode observed 2026-06-06 in the **censor** contour itself:
+Real failure mode observed 2026-06-06 in the **supervisory** contour itself:
 operator reported "у тебя не вижу в фоне процесса почты" about a healthy
 watcher with a generic description. Watcher was alive (sentinel-probe
 confirmed prior restart) but operator-invisible. Forward fix: this
@@ -214,7 +214,7 @@ NOT pushed (claude-skills first-push is operator-gated per task #5).
 ## v1.0.0 — 2026-06-06 — initial sync
 
 Initial publish of the working copy that bootstrapped the **atomfast** contour
-2026-06-06 (POCO F5 rig, supervised by censor). Sanity-tested round-trip
+2026-06-06 (POCO F5 rig, supervised by the supervisor). Sanity-tested round-trip
 (register → empty scan → send → watch surfaces NEW MAIL → step_report → dedup scan)
 before declaring stable.
 

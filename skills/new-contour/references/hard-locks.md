@@ -29,7 +29,7 @@ for a citation is fine. The moment you need a *series* of commands (`gh run view
 `git log`, repeated `grep`, ad-hoc `python`) to *find something out* or *assemble
 evidence*, that is **investigation** — delegate it to a background subagent (its template
 part → Ollama) and take back only the digest plus the thing to judge. Self-correction
-(2026-06-06, censor contour): a CI-RED root-cause run by hand through `gh run list` /
+(2026-06-06, supervisory contour): a CI-RED root-cause run by hand through `gh run list` /
 `gh run view --log-failed` / `gh api contents` is the anti-pattern; the same diagnosis
 belongs in a subagent that returns a JSON/markdown summary. Even read-only command
 *series* count as investigation.
@@ -40,15 +40,15 @@ synthesis / decisions / git / anti-hallucination only; its template/bulk part go
 Ollama `guarded_generate`; its multi-step or investigative part may fan out to its own
 background subagents; and if that subagent itself orchestrates, it inherits read / manage
 / delegate in turn. A brief that does not name the Ollama delegation for its template part
-is itself a process bug the Censor flags on sight.
+is itself a process bug the supervisor flags on sight.
 
-**Provenance the Censor will demand.** A step that did multi-step work without a subagent
-task-id (or a bulk step without an Ollama helper) is reported as solo work, and the Censor
+**Provenance the supervisor will demand.** A step that did multi-step work without a subagent
+task-id (or a bulk step without an Ollama helper) is reported as solo work, and the supervisor
 withholds ACCEPT on process-hygiene grounds.
 
 ---
 
-## HL-3 — Run a Censor-watcher (detail)
+## HL-3 — Run a supervisor-watcher (detail)
 
 > ⛔ **Раздел УСТАРЕЛ целиком (пометка 2026-09-10, `надзорный:W-085`).** Он описывает
 > watcher на шине `cc-interchat-bus`, **закрытой оператором 16.08.2026**; `watch.py`
@@ -95,9 +95,9 @@ the watcher was healthy but invisible. Forward fix: this requirement.
 `watch.py` is a single-shot scan (prints 0..N lines, exits 0) the `Monitor` tool runs
 **inside the `while true; … sleep 15` wrapper above** (the Monitor tool ends the watch on
 command exit, so the loop is what keeps it live); it emits one task-notification line per
-NEW Censor→contour envelope, refreshes the registry heartbeat, and tracks seen ids in
+NEW supervisor→contour envelope, refreshes the registry heartbeat, and tracks seen ids in
 `_state/<role>_watcher_seen.txt`. On every `<task-notification>` the contour: drains its
-inbox, reads the Censor envelope in full, re-anchors its role, acts.
+inbox, reads the supervisor envelope in full, re-anchors its role, acts.
 
 **Machine-global watchdog (`scripts/watchdog.py` → `bus/wake/`, added v1.4.0).** The
 per-contour watcher is the fast path; this is the backstop that catches a watcher that has
@@ -175,8 +175,8 @@ reference** (`git show` / read files — yes; write — no).
   source **ONLY by the owner/operator's hand under operator-gate (HL-2)** — never by the
   tester directly. The tester's deliverable ends at "fix works in the clone, here are the
   terminal artifacts"; the canonical landing is a separate, owner-gated step.
-- Composes with HL-1 (the Censor's own review subagents already clone read-only) and HL-4
-  (the clone topology is reported as provenance, so the Censor can confirm the canonical
+- Composes with HL-1 (the supervisor's own review subagents already clone read-only) and HL-4
+  (the clone topology is reported as provenance, so the supervisor can confirm the canonical
   stayed pristine).
 - **Why**: the source-of-truth must stay pristine and reproducible. A tester that edits it
   conflates "testing a change" with "committing a change", and an unreviewed tester-mutation
