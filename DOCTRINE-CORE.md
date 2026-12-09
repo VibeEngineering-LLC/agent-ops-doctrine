@@ -73,14 +73,16 @@ don't break a rule silently:
 
 Context rot is real — output quality drops measurably as the context window fills, well before
 it's technically full. Discipline:
-- Watch your context fill against thresholds expressed in **absolute tokens**, not percentages
-  (a percentage depends on which base you pick — nominal window or auto-compaction point — and
-  drifted with every window size). Values used here for a ~1M-token window, set by the user's
-  decision, not measured: **450k** — don't start new lines of work or large reads, finish the current step;
-  **500k** — mandatory *planned* compaction (procedure in §11); **600k** — no new subagent or
-  workflow dispatches until a ready handoff exists; **700k** — the harness's auto-compaction
-  ceiling, set explicitly, an emergency measure. The signals come from a hook that counts the
-  last assistant message's input + cache tokens, not from your own estimate.
+- **Compaction is the harness's native auto-compaction** (since 2026-12-09; the window setting is `auto` — per the
+  vendor docs, on 1M-token models the working window is 400K and compaction starts around 367K). The user pointed out
+  that the home-made compaction hook was out of date and told the agent to check the vendor docs; the agent read them.
+  The earlier home-made scheme of absolute-token thresholds (250k/280k/350k, before that 450k/500k/600k/700k) with a
+  planned restart is **retired**: our own setting (a 700000 threshold) had been pushing the harness's native
+  compaction later, and the hook on top of it had gone stale. After compaction a SessionStart hook returns the
+  session-state file (§11). Do not postpone a user's command for the sake of context management and do not demand a
+  `/clear` from the user. A line of work that by estimate needs more than ~80 model calls, and whose progress the main
+  session does not need to follow, goes into a separate session. The artifact is a line in the report, "line →
+  session `<name>`", or "here: <reason>, estimated N calls" (N is a self-estimate; the agent has no counter).
 - `/clear` between unrelated tasks; clear and re-prime with a sharper brief when the same
   thing had to be explained twice.
 - **Two-correction rule:** if you have to explain the same thing twice to get it right, the
@@ -274,31 +276,35 @@ staleness rule (if older than 7 days, warn before acting on it as current), open
 priority/status, key absolute paths, session conventions, security invariants in force, and the
 checklist of procedures, and the next concrete step; ≤200 lines; never secrets, personal data,
 full transcripts, or the content of other agents' areas (§19). Read it at session start. Rewrite
-it on explicit request, on closing a significant line of work, or when context fill reaches the
-planned-compaction threshold (§2) — not on every single turn. If the role is cloned across
+it on explicit request, on closing a significant line of work or a stage of a long line — not on
+every single turn. If the role is cloned across
 multiple machines, the file must say explicitly which copy wrote it — mixing up "my own stale plan" with "the other clone's
 current plan" is a real, confirmed failure mode.
 
-**At the planned-compaction threshold (500k tokens, §2), update the snapshot yourself, in the
-same turn, without waiting for the user's reply, and only then propose compaction.** The snapshot
-is your own control space and needs no permission. Automatic compaction fires without your turn
-and without a command; between "I suggest compacting" and the user's reply it can fire with the
-old file, and a freshness check that runs after compaction is too late — the intent is already
-gone. (This risk is constructive: the measure is placed before an incident, not after.)
+**On closing a stage of a long line, update the snapshot yourself, in the same turn, without
+waiting for the user's reply.** The snapshot is your own control space and needs no permission.
+Automatic compaction fires without your turn and without a command; between "I suggest
+compacting" and the user's reply it can fire with the old file, and a freshness check that runs
+after compaction is too late — the intent is already gone. (This risk is constructive: the
+measure is placed before an incident, not after.)
 
-**Planned compaction procedure.** (1) Finish the current atomic step — no half-edited files, no
-killed background tasks. (2) Write a handoff block at the top of the state file with five
-non-empty sections: NEXT STEP (one executable action, with a path or a command in backticks),
-WAITING (every background task: id, what it writes where; unanswered messages), USER DECISIONS
-(verbatim), NOT VERIFIED, PROHIBITIONS in force. (3) Run the mechanical check that the block
-exists, is fresher than the threshold crossing, and all five sections are filled — a script
-with a `--check` mode, not a glance. (4) Tell the user exactly what to type to compact; an agent
-cannot run slash commands from a hook or by itself. (5) Until then only answer the user and read
-small slices. After a *planned* compaction, continue with the NEXT STEP without asking; after an
-*emergency* one (the handoff was not ready) read the snapshot and verify everything against the
-disk, then report the gaps. A stop-gate hook that refuses to end a turn past the threshold
-without a ready handoff makes this mechanical; the hook does not verify the block's date, so a
-new block always goes **above** the older ones. Full body:
+**Role block.** The handoff starts with a block whose heading is literally `### РОЛЬ` (the Russian word
+for "role" — the literal name the hook searches for; keep it unchanged) of five lines or fewer, above the
+older blocks: who I am; what I do myself; what I hand off, to whom and from which threshold;
+two or three prohibitions with incident numbers. A SessionStart hook (`startup|resume|clear|compact`)
+injects this block into the context when the file is at most 7 days old; without the block it
+injects the role section of the project's instructions file, and if that is missing too — a
+one-line reminder to write the block at the next handoff. If the file is older than 7 days, the role is
+taken from the project's instructions file, not from the snapshot. Reason: sessions kept losing their role,
+especially after a `/clear`. (The role-restoring script is not part of this public copy.)
+
+**Retired procedure (history).** Until 2026-12-09 a planned restart was run by hook thresholds:
+finish the atomic step, write a handoff block with five non-empty sections (NEXT STEP, WAITING,
+USER DECISIONS, NOT VERIFIED, PROHIBITIONS), run a mechanical `--check`, tell the user what to type
+to compact or clear, with a stop-gate refusing to end a turn without a ready handoff. It was removed
+together with the thresholds (§2); a new block still goes **above** the older ones. In the emergency
+case of the old scheme (handoff not ready when compaction fired), the agent read the compaction snapshot,
+verified every claim against the disk and reported the gaps to the user. Full body:
 [references/session-state-file.md](references/session-state-file.md).
 
 ## 12. Self-audit with a sterile pass, not your own contaminated context

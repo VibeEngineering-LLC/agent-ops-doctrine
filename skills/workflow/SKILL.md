@@ -568,8 +568,9 @@ example): **`SKILL_ORCHESTRATION.md`**.
 
 > Every rendered `AGENTS.md` contains a "Session hygiene" section. The
 > orchestrator and every subagent must self-monitor context fill and
-> rotate before quality degrades. The rule is mechanical: monitor,
-> `/compact`, `/clear` — never push through a poisoned conversation.
+> rotate before quality degrades. Compaction is the harness's native
+> auto-compaction; `/clear` is for switching between unrelated tasks; never
+> push through a poisoned conversation.
 
 **Source**: user's global `~/.claude/CLAUDE.md` "Context Hygiene" section.
 Every `workflow.yaml` carries a `session_hygiene:` block; the template
@@ -580,14 +581,12 @@ renders it into `AGENTS.md` §3 of each bootstrapped project.
 - **Self-check**: `/context` every ~10 substantive tool calls or at the
   start of any new phase.
 
-| Threshold      | Action                                      | Why                                      |
-|---|---|---|
-| ~80% fill      | update `SESSION-STATE.md` first, then `/compact` | Summarize working state, keep momentum |
-| 90%+ fill      | `/clear` + re-prime with a sharper prompt   | Past 90% degradation is sharp            |
-
-Percentages are of the auto-compact threshold (~967k on 1M-window models), per
-global `CLAUDE.md` §6 #CTX-1 (2026-08-14). The old 60/75% values were written for
-a 200k window and choke a 1M window at ~45% of capacity.
+There is no fill-percentage scheme with manual `/compact` and `/clear` any more
+(retired 2026-12-09): compaction is the harness's native auto-compaction, and
+afterwards a SessionStart hook returns `SESSION-STATE.md`. Do not postpone a
+user's command for the sake of context management and do not demand a `/clear`
+from the user. The session-state file is updated on closing a stage of a long
+line, not at a fill percentage. See `DOCTRINE-CORE.md` §2.
 
 ### Two-correction rule
 

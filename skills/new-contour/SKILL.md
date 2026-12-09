@@ -224,11 +224,17 @@ pipeline stage** — work must be verified WITHOUT it. Concretely (global §31.D
   `_interchat\inbox\надзорный\` **plus** a `SendMessage` duplicate if the supervisor's session is live
   — role, project root, rig summary, operator channel, irreversible allow-list you gate on.
   Create the contour's project-registry file `_interchat\registry\<contour folder>.md` (#PROJ-1, body:
-  `references/project-folders-registry.md` (не публикуется)).
+  `references/project-folders-registry.md` (not published)).
 - **Phase 4 — context-layering setup (HL-5).** Scaffold `<project>/references/` + `<project>/audit/`
   before any task work; if the contour owns `<project>/CLAUDE.md`, design it lean from scratch
   (≤6 КБ core, index-table header). Dated incident in a rule = simultaneous `audit/incidents-<month>.md`
   entry, not «later».
+- **Phase 4b — canons first (operator decision 2026-12-09), after Phases 1–4.** The startup prompt has NO role titles
+  («you are a top-class programmer»); its first task is a «canons and knowledge» block: deep search of authoritative
+  authors and their tooling, a `references/CANONS.md` file, handing the sources to the library contour, studying the
+  RAG, working by canons, no wheel-reinventing. Text, artifact and thresholds of the block live in
+  `references/canons-phase.md` (not published). NEW SESSIONS ONLY — never in a subagent brief (subagents reuse the
+  parent's skills and knowledge).
 - **Phase 5 — staff the internal fleet (optional).** If the work needs a fleet, `/workflow bootstrap
   <name> --tier BALANCED`. One-off `Workflow(...)` — only on the operator's explicit request (§8 #WF-1). Both inherit HL-1.
 - **Phase 6 — work the task loop.** plan → delegate (HL-1) → **verify it yourself: tier 0
@@ -242,6 +248,7 @@ pipeline stage** — work must be verified WITHOUT it. Concretely (global §31.D
 ## Files in this skill
 
 - `references/context-layering.md` — HL-5 full body.
+- `references/canons-phase.md` — Phase 4b: startup block «canons and knowledge» (new sessions only), artifact and thresholds (not published).
 - `references/rig-atomfast.md` — domain pack: adb + AtomFast BLE, reversible-vs-irreversible map, worked first task.
 - `references/bus-protocol.md` — **frozen, historical only.** Describes the retired
   `cc-interchat-bus` (v1.x). Do not follow for new work — kept so incident history and script
