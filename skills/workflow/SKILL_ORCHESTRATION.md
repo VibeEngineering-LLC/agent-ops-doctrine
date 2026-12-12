@@ -133,8 +133,7 @@ If A2 discovers it needs to edit `src/peaks.py` mid-task, it writes
 
 ### FILL THE FLEET (HARD-LOCK 2026-06-04)
 
-> User instruction (recorded 2026-06-04):
-> «исправь что нужно. чтобы больше не было затыков и простоев».
+> Requirement (2026-06-04): remove the causes of bottlenecks and idle time.
 >
 > Context: during the session, the orchestrator was making pauses (waiting
 > for one subagent to finish before launching the next, asking "where to
@@ -203,9 +202,8 @@ then orchestrator stops. Without explicit command — fleet is always full.
 
 ### Two-tier release publishing (HARD-LOCK 2026-06-04)
 
-> User instruction (recorded 2026-06-04):
-> «настрой автовыгрузку на гит при значительных изменениях. мелкие релизы
->  архивируй локально».
+> Rule (2026-06-04): significant changes are pushed to git automatically;
+> minor releases are archived locally.
 
 Source: спектрометрия `CLAUDE.md` §"Release publishing strategy — two-tier auto-push (HARD-LOCK 2026-06-04)" lines 141-194.
 

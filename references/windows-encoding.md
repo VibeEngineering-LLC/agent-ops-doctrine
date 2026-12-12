@@ -5,8 +5,8 @@
 Reference для правила «Windows UTF-8 stdout» (CLAUDE.md секция 2).
 История инцидентов: `<home>\.claude\doctrine-history-2026-06-15.md`.
 
-**Зафиксировано оператором 2026-06-10**: «у нас всегда русские шрифты и это сразу
-нужно учитывать». Триггер — `UnicodeEncodeError: 'charmap' codec can't encode
+**Правило (2026-06-10):** русский текст здесь есть всегда, и учитывать это нужно
+сразу. Триггер — `UnicodeEncodeError: 'charmap' codec can't encode
 character` при печати символа `→` (а до того `Δ`) из Python через Bash в
 gamma-spectrum-analysis шаге 5/6. Расход: лишний прогон скрипта только из-за
 финального `print`, хотя все расчёты уже прошли.
@@ -78,7 +78,7 @@ import sys; sys.stdout.reconfigure(encoding='utf-8')
 
 ## PowerShell-СКРИПТЫ (`.ps1`) — ASCII-only СРАЗУ, не «после первой ошибки»
 
-**Зафиксировано оператором 2026-08-15 дословно: «запиши — сразу делать нормально».**
+**Правило (2026-08-15): делать правильно сразу.**
 Триггер: писал `.ps1` с русскими `Write-Output` через Write tool (UTF-8 без BOM),
 `powershell -File` прочитал его как cp1251 → мусор `"�?� �?�"�?�>�?����"` внутри
 строки, `ParserError: UnexpectedToken`, скрипт даже не стартовал. Пришлось

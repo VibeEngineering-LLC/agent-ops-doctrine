@@ -10,10 +10,9 @@ Trigger: после lossless lean-рефакторинга 2026-06-15/16 (`~/.cl
 скиллов и папок агентов показала, что та же логика применима шире: SKILL.md приватного
 проектного скилла спектрометрии 90 КБ, `esp32-dev/SKILL.md` 76 КБ, SKILL.md скилла сетевого контура 26 КБ — все с явным
 смешением слоёв (правила + narrative + инциденты-с-датами в одном теле). Каждый
-триггер скилла грузил весь архив. Operator-запрос 2026-06-16: «создай стратегию
+триггер скилла грузил весь архив. Operator-запрос 2026-06-16: стратегия
 снижения размера контекста путём дробления файлов на части (известные проблемы,
-инциденты и т.д.). Стратегию необходимо зафиксировать в скилл по созданию новых
-агентов».
+инциденты и т.д.), зафиксированная в скилле по созданию новых агентов.
 
 What this adds:
 - **HL-6 hard-lock** — load-frequency ladder (L1 always-on ≤ 14 КБ, L2 trigger-on
@@ -92,8 +91,8 @@ stays private per 2026-06-14).
 
 ## v1.3.0 — 2026-06-06 — HL-5: source git read-only, a tester works only in a clone
 
-Standing operator rule (оператор, 2026-06-06, verbatim: «Запрети тестеру изменять
-что-то в исходном гите проекта. Работа только в клоне!!!»). Real trigger: a tester
+Standing operator rule (2026-06-06): a tester changes nothing in the project's
+source git and works only in a clone. Real trigger: a tester
 contour (atomfast) applied an operator-approved code fix (Option A,
 `OrchestratorService.java:182`) directly to the project's canonical source working
 tree. The operator drew a hard line — a tester never mutates the source-of-truth git.
@@ -122,9 +121,8 @@ NOT pushed (claude-skills first-push remains operator-gated per task #5).
 ## v1.2.0 — 2026-06-06 — read/manage/delegate role border + recursive subagent contract (HL-1)
 
 Operator sharpened HL-1 to an absolute and ordered it locked permanently for
-**all subagents** and in this (the chat-creation) skill: «сам ничего не делай,
-только читай и управляй — делегируй задачи» → «зафиксируй навсегда … для всех
-субагентов и в скилле по созданию чатов».
+**all subagents** and in this (the chat-creation) skill: an orchestrator does
+nothing by hand — it only reads, manages and delegates.
 
 What this adds on top of the existing HL-1 delegate-by-default:
 - **Role in three verbs** — an orchestrating contour only Reads (read-only),
@@ -166,8 +164,8 @@ watcher is indistinguishable from any other Monitor task, so the operator
 cannot verify-by-glance that "mail" is running.
 
 Real failure mode observed 2026-06-06 in the **supervisory** contour itself:
-operator reported "у тебя не вижу в фоне процесса почты" about a healthy
-watcher with a generic description. Watcher was alive (sentinel-probe
+operator could not see any mail process in the background, although the
+watcher was healthy, because its description was generic. Watcher was alive (sentinel-probe
 confirmed prior restart) but operator-invisible. Forward fix: this
 requirement, applied retroactively to all contours (advisory broadcast
 gamma + atomfast same day).

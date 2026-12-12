@@ -180,7 +180,7 @@ The rendered `AGENTS.md` §5.1 in every bootstrapped project contains the full p
 
 ## GPU-only Ollama fallback (v1.8.0+, CPU tier REMOVED v1.9.2 2026-08-28)
 
-Added in v1.8.0 (спектрометрия Task 75D). Extended in v1.9.0 with FILL THE FLEET policy, two-tier publish strategy, and HARD RULE for guarded_generate(). **v1.9.2 (2026-08-28, operator instruction "проц запрещён" / "оллама только гпу"): the CPU tier is REMOVED from the automatic path.** `guarded_generate()` now raises `VramGuardFailure` whenever GPU is unavailable after the queue tier — it never silently falls to CPU. `try_cpu()` was removed from the module in v1.9.3: there is no manual CPU path either.
+Added in v1.8.0 (спектрометрия Task 75D). Extended in v1.9.0 with FILL THE FLEET policy, two-tier publish strategy, and HARD RULE for guarded_generate(). **v1.9.2 (2026-08-28, operator instruction: no CPU inference, Ollama on GPU only): the CPU tier is REMOVED from the automatic path.** `guarded_generate()` now raises `VramGuardFailure` whenever GPU is unavailable after the queue tier — it never silently falls to CPU. `try_cpu()` was removed from the module in v1.9.3: there is no manual CPU path either.
 
 ### The pattern (current)
 

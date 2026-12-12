@@ -11,8 +11,7 @@ HL-6's full body is in `context-layering.md`.
 ## HL-1 — Delegate by default (detail)
 
 **The role in three verbs — read / manage / delegate.** Sharpened 2026-06-06 by the
-operator (verbatim: «сам ничего не делай, только читай и управляй — делегируй задачи»,
-«зафиксируй навсегда … для всех субагентов»). An orchestrating contour does exactly
+operator and locked permanently for all subagents. An orchestrating contour does exactly
 three things and nothing else:
 
 - **Reads** (read-only): bus envelopes, `registry/<role>.json`, contour status, *one*
@@ -34,7 +33,7 @@ part → Ollama) and take back only the digest plus the thing to judge. Self-cor
 belongs in a subagent that returns a JSON/markdown summary. Even read-only command
 *series* count as investigation.
 
-**Recursive — the "для всех субагентов" lock.** Every brief a contour writes to a
+**Recursive — the all-subagents lock.** Every brief a contour writes to a
 subagent MUST embed this same contract verbatim: the subagent's own Claude tokens go to
 synthesis / decisions / git / anti-hallucination only; its template/bulk part goes to
 Ollama `guarded_generate`; its multi-step or investigative part may fan out to its own
@@ -88,8 +87,8 @@ glance that "mail" is actually running. This is an **operator-discoverability**
 requirement, not cosmetics: a watcher that runs silently and unnamed is functionally
 equivalent to a missing one when the operator needs to confirm liveness without a forensic
 dig. The 📬 prefix + role-in-CAPS template is the minimum; teams may add more (heartbeat
-tick, role-coloured emoji) but never less. Real failure mode observed 2026-06-06: operator
-reported "не вижу в фоне процесса почты" about an alive watcher with a generic description;
+tick, role-coloured emoji) but never less. Real failure mode observed 2026-06-06: the operator
+could not see the mail process of an alive watcher with a generic description;
 the watcher was healthy but invisible. Forward fix: this requirement.
 
 `watch.py` is a single-shot scan (prints 0..N lines, exits 0) the `Monitor` tool runs
@@ -162,8 +161,7 @@ spawned while `revival #N` is still alive from before the compaction.
 
 ## HL-5 — Source git is read-only: a tester works only in a clone (detail)
 
-Standing operator rule (оператор, 2026-06-06, verbatim: «Запрети тестеру изменять что-то в
-исходном гите проекта. Работа только в клоне!!!»). A tester/verifier contour **NEVER**
+Standing operator rule (2026-06-06). A tester/verifier contour **NEVER**
 mutates the canonical (source-of-truth) git of the project under test. All build / deploy /
 test / fix-experiment work happens in a **clone**; the canonical repo is a **read-only
 reference** (`git show` / read files — yes; write — no).

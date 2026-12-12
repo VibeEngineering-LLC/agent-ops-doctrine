@@ -9,7 +9,7 @@ description: "Инструменты рабочего окружения Windows
 
 ## 1. mcp-pwsh — дефолтный транспорт pwsh-запусков без escaping (§27, глобально, 2026-07-10)
 
-**Установлено оператором 2026-07-10 «глобально для всех»** (публичный open-source, репо `github.com/Am6er/mcp-pwsh`). MCP-сервер user-scope в `<home>\.claude.json` (`✓ Connected`); exe `C:\Users\<you>\AppData\Roaming\Python\Python314\Scripts\mcp-pwsh.exe`. Доступен любой сессии после старта; уже открытые — после перезапуска Claude Code.
+**Установлено 2026-07-10, глобально для всех контуров** (публичный open-source, репо `github.com/Am6er/mcp-pwsh`). MCP-сервер user-scope в `<home>\.claude.json` (`✓ Connected`); exe `C:\Users\<you>\AppData\Roaming\Python\Python314\Scripts\mcp-pwsh.exe`. Доступен любой сессии после старта; уже открытые — после перезапуска Claude Code.
 
 **ИМПЕРАТИВ:** pwsh-запуск с кириллицей / сложным escaping / нуждой в persistent state (cwd/env между вызовами) — дефолтом через `mcp__pwsh__pwsh`, а не ad-hoc встроенный PowerShell tool с ручным экранированием. Решает три Windows-боли сразу: escaping не нужен (команды base64), persistent pwsh 7 сессия (state переживает вызовы), UTF-8 вывод (Console in/out = UTF8, кириллица без mojibake).
 
@@ -21,7 +21,7 @@ Tools: `pwsh(command, session, timeout=60)` · `pwsh_list()` · `pwsh_close(sess
 
 ## 2. graphify claude install — после успешного прогона (§21, НАВСЕГДА, 2026-06-22)
 
-**Зафиксировано оператором 2026-06-22:** «после успешного прогона выполнять `graphify claude install` — он положит инструкцию в `.claude/` папки, каждая будущая сессия здесь будет открывать проект через граф автоматически».
+**Правило (2026-06-22):** после успешного прогона выполнять `graphify claude install` — он кладёт инструкцию в папку `.claude/`, и каждая следующая сессия здесь открывает проект через граф автоматически.
 
 **ИМПЕРАТИВ:** после **первого зелёного значимого прогона** (полный pytest зелёный, end-to-end pipeline отработал, milestone закрыт) — если в `<project>/.claude/` ещё нет graphify-skill инструкции — `Set-Location "<путь>"; graphify install --platform claude` (CLI `C:\Users\<you>\.local\bin\graphify.exe` в PATH). После — подтвердить оператору явный путь установленных файлов (§18).
 

@@ -65,8 +65,8 @@ don't break a rule silently:
    user: it returns the key question to the orchestrator, which asks. Checkable artifact: a key
    action in the tool log is preceded by a call of the question tool, and the answer is quoted in
    the report. Every "explicit yes of the user" demanded elsewhere in this document (push and deletion in §20,
-   large downloads, actions in the user's own browser) is obtained this way. Origin: the user
-   asked for "key moments as a form with options"; the three-part definition of "key" and the
+   large downloads, actions in the user's own browser) is obtained this way. Origin: a request
+   to put key decisions to the user as a form; the three-part definition of "key" and the
    word "violation" are the maintainer's wording.
 
 ## 2. Context hygiene

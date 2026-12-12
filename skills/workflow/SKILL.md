@@ -593,8 +593,8 @@ line, not at a fill percentage. See `DOCTRINE-CORE.md` §2.
 If the same issue has to be explained twice — context is poisoned.
 `/clear` and restart with a better brief. Do not push through.
 
-> User principle: "if the same problem has to be explained twice, the
-> context is poisoned — `/clear` and restart with a sharper brief"
+> Principle: a problem that has to be explained twice means a poisoned
+> context — `/clear` and restart with a sharper brief.
 
 Enforcer: every agent on its own conversation. Orchestrator detects this
 in itself first, then in subagents (by their output drift).

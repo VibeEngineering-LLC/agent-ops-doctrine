@@ -83,11 +83,10 @@ delegation for its template part is a process bug the supervisor flags.
 
 ### HL-3 — Supervisor mailbox is an ESCALATION channel, not step-reporting (rewritten 2026-08-30)
 
-**Operator, 2026-08-30, verbatim:** «надзорный контур и контур аудита кода не являются частью рабочего
-процесса и не контролируют работу агентов. Задача надзорного контура и контура аудита кода — проектирование
-доктрины, новых контуров, глобальный аудит, аудит по заданию оператора и решение проблем,
-когда локальные контура не справляются. Вы — интеллектуальная скорая помощь. Локальные агенты
-должны закрывать весь цикл самостоятельно».
+**Scope of the supervisory tier (2026-08-30):** the supervisory and code-audit contours are not
+part of the workflow and do not control the agents' work. Their job is doctrine design,
+new-contour design, global audit, operator-tasked audit, and solving problems local contours
+cannot cope with (emergency help). Local agents must close the whole cycle themselves.
 
 So: NO routine step-reports, NO ACKs, NO status pings to the supervisor (they were already banned
 by the supervisor's own Д-1; now the whole step-reporting duty is retired). A contour writes to
@@ -139,8 +138,8 @@ An emergency call (case a) carries: what the task was, what tiers 0–1 already 
 broke, and a fact trail (file:line / command output) — «скорая помощь» starts from the case
 history, not from a bare symptom. Lessons (case b) follow the `self-learning` triage format.
 
-**Incoming from the supervisor: read and answer always** (#OPS-2, operator verbatim 2026-08-15:
-«читай сообщения [надзорного контура] и отвечай. Всегда!»). This is a floor, not a ceiling — the channel is
+**Incoming from the supervisor: read and answer always** (#OPS-2, operator rule 2026-08-15).
+This is a floor, not a ceiling — the channel is
 two-way; any contour may write to any other to request an audit or help, respecting zone
 boundaries (§12: write a prompt, don't do the owner's work).
 
@@ -179,9 +178,8 @@ lean; (5) backup byte-identical. **Bootstrap (Phase 4):** scaffold `<project>/re
 
 ### HL-6 — The contour closes its OWN full cycle: development → verification (2026-08-30)
 
-Operator's words, verbatim: «я вообще могу вас забыть подключить. и делаю это в глобальных
-случаях. Локальные агенты должны уметь закрывать все циклы от разработки до проверки
-субагентами». The supervisor/code-audit tier is **an exception invoked by the operator, not a
+The supervisory tier may not be attached at all (it is for global cases), so local agents must
+be able to close every cycle from development to verification by subagents. The supervisor/code-audit tier is **an exception invoked by the operator, not a
 pipeline stage** — work must be verified WITHOUT it. Concretely (global §31.D, #EVAL-1):
 
 - **Tier 0, every LLM call:** result is NOT obtained until checked mechanically —
@@ -274,8 +272,8 @@ pipeline stage** — work must be verified WITHOUT it. Concretely (global §31.D
 
 ## История
 
-- 2026-08-23 — переписан под #BUS-2 (файловый ящик) по прямому указанию оператора: «перепиши.
-  и укажи обязательно уведомляй в сессию». Версия 1.x (watcher-based `cc-interchat-bus`) закрыта
-  оператором 16.08.2026 («шина не нужна») и хранится только как история в
+- 2026-08-23 — переписан под #BUS-2 (файловый ящик) по прямому указанию оператора, с обязательным
+  уведомлением в сессию. Версия 1.x (watcher-based `cc-interchat-bus`) закрыта
+  оператором 16.08.2026 и хранится только как история в
   `references/bus-protocol.md` + `scripts/`. HL-3/HL-4 версии 1.x слиты в один HL-3 (file +
   mandatory session-notify); HL-6 версии 1.x стал HL-5; нумерация остальных не менялась.
