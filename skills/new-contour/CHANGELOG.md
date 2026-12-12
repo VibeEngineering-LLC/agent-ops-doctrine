@@ -12,7 +12,7 @@ Trigger: после lossless lean-рефакторинга 2026-06-15/16 (`~/.cl
 смешением слоёв (правила + narrative + инциденты-с-датами в одном теле). Каждый
 триггер скилла грузил весь архив. Operator-запрос 2026-06-16: стратегия
 снижения размера контекста путём дробления файлов на части (известные проблемы,
-инциденты и т.д.), зафиксированная в скилле по созданию новых агентов.
+инциденты и т.д.), которую необходимо зафиксировать в скилле по созданию новых агентов.
 
 What this adds:
 - **HL-6 hard-lock** — load-frequency ladder (L1 always-on ≤ 14 КБ, L2 trigger-on
@@ -132,7 +132,7 @@ What this adds on top of the existing HL-1 delegate-by-default:
   "investigating by hand" (a *series* of `gh`/`git`/`grep`/`python` commands to
   find out or assemble evidence → must delegate to a background subagent, its
   template part to Ollama). Even read-only command series count as investigation.
-- **Recursive "для всех субагентов" clause** — every brief a contour writes to a
+- **Recursive all-subagents clause** — every brief a contour writes to a
   subagent MUST embed the same contract verbatim (Claude tokens only for
   synthesis/decisions/git/anti-hallucination; template/bulk → Ollama; investigative
   part may fan out further; a sub-orchestrator inherits read/manage/delegate). A

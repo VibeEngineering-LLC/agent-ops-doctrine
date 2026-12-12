@@ -202,7 +202,7 @@ then orchestrator stops. Without explicit command — fleet is always full.
 
 ### Two-tier release publishing (HARD-LOCK 2026-06-04)
 
-> Rule (2026-06-04): significant changes are pushed to git automatically;
+> Rule (2026-06-04), authorised by the user: significant changes are pushed to git automatically;
 > minor releases are archived locally.
 
 Source: спектрометрия `CLAUDE.md` §"Release publishing strategy — two-tier auto-push (HARD-LOCK 2026-06-04)" lines 141-194.
@@ -223,7 +223,7 @@ Source: спектрометрия `CLAUDE.md` §"Release publishing strategy �
      - `gh release create <tag> --title "<title>" --notes-file <release_notes_path> "<zip_path>"`
 
   **Rationale split** (HARD-LOCK 2026-06-04):
-  > «Agents work locally». Subagents do not spend Claude tokens on
+  > Agents work locally. Subagents do not spend Claude tokens on
   > push/release ops — these are network-bound operations, cheap for main loop
   > (Bash call), no need to spawn subagent. Subagent briefs explicitly say
   > `DO NOT push/tag/release — orchestrator handles publish`.

@@ -102,7 +102,7 @@ For `bootstrap` you must always ask the user (or infer) the **cost tier** (`ECON
 > | code | **1.000** / 0.786 | 16.8 / **2.8** |
 > | RU prose | **0.929** / 0.857 | 46.5 / **1.7** |
 >
-> **Operator instruction 2026-08-23: wall-clock cost of LOCAL compute does not matter — quality does.** The cost column above is therefore NOT a selection criterion. It is kept only to size long batch jobs (a 4× speed difference is the difference between 15 minutes and an hour on hundreds of items) and to explain why the fleet is not single-model.
+> **Rule (2026-08-23): wall-clock cost of LOCAL compute does not matter — quality does.** The cost column above is therefore NOT a selection criterion. It is kept only to size long batch jobs (a 4× speed difference is the difference between 15 minutes and an hour on hundreds of items) and to explain why the fleet is not single-model.
 >
 > `qwen3.6:27b` has the higher score in **every** class, so it is the default everywhere. Quality gaps: extraction 0.706 vs 0.453 (+56%), code 1.000 vs 0.786 (+27%), RU prose 0.929 vs 0.857 (+8%).
 >
