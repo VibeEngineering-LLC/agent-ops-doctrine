@@ -1,0 +1,109 @@
+{
+  "version": "2.1.1",
+  "downgrade_paths": ["^legal-memo/.*$"],
+  "downgrade_paths_doc": "пути документов, которые сами цитируют нормы (например, ваша правовая памятка): все block в них понижаются до review, совпадения не снимаются. legal-memo/ — пример. Добавлять только по решению владельца словаря, с причиной в коммите.",
+  "disclaimer": "Не юридическая консультация. Нормы ориентированы прежде всего на право РФ, отдельные пункты — на DMCA (США) и GDPR (ЕС). Расшифровка кодов rule — в SKILL.md.",
+  "engine": "Python re, флаги re.IGNORECASE; каждое совпадение в строке (finditer), не только первое. Перед поиском: декодирование UTF-8 → UTF-16 (по BOM или нулевым байтам) → cp1251; удаление символов нулевой ширины (U+200B..U+200D, U+2060, U+FEFF, U+00AD). git grep кириллицу по регистру не сводит — не использовать.",
+  "severity": {
+    "block": "push запрещён, пока строка не исправлена или не разобрана человеком с записью причины",
+    "review": "строка выводится на разбор; push сама не блокирует"
+  },
+  "unless_doc": "unless снимает ОДНО совпадение, не строку и не файл. unless_mode: match — regex проверяется на тексте самого совпадения; before — на 40 знаках перед совпадением; line — на всей строке (только для review-записей). unless_path — якорный regex по полному пути от корня; совпал — block понижается до review, совпадение НЕ снимается. Файл целиком не исключается никогда.",
+  "where": {
+    "files": "содержимое файлов (рабочее дерево — scan_dict.py; историю и бинарники он не проверяет)",
+    "commit": "тексты сообщений коммитов и тегов (scan_dict.py их не проверяет; инструмент в комплект не входит)",
+    "paths": "имена файлов и каталогов"
+  },
+  "entries": [
+    {"id": "N2-01", "rule": "Н2", "severity": "block", "lang": "ru", "where": ["files", "commit", "paths"], "re": "декомпил\\w*|деобфусц\\w*|деобфускац\\w*", "note": "сведения, полученные декомпиляцией; в цитате нормы закона (ГК 1280) — разобрать вручную"},
+    {"id": "N2-02", "rule": "Н2", "severity": "block", "lang": "ru", "where": ["files", "commit", "paths"], "re": "дизассембл\\w*", "note": ""},
+    {"id": "N2-03", "rule": "Н2", "severity": "review", "lang": "ru", "where": ["files", "commit"], "re": "реверс[- ]?инжиниринг\\w*|обратн\\w+ (?:разработк|инженери|проектирован)\\w*", "note": "само по себе не нарушение: наблюдение обмена своего устройства допустимо (М2); нарушение — сведения из декомпиляции (N2-01, N2-04)"},
+    {"id": "N2-04", "rule": "Н2", "severity": "block", "lang": "ru", "where": ["files", "commit"], "re": "\\bapk[- ]?реверс\\w*|реверс\\w* (?:apk|прошивк\\w*|приложени\\w*|бинарник\\w*)|reverse apk", "note": "«план: reverse APK» — разобрать вручную"},
+    {"id": "N2-05", "rule": "Н2", "severity": "block", "lang": "en", "where": ["files", "commit", "paths"], "re": "\\bdecompil\\w*|\\bdeobfuscat\\w*", "note": ""},
+    {"id": "N2-06", "rule": "Н2", "severity": "block", "lang": "en", "where": ["files", "commit", "paths"], "re": "\\bdisassembl\\w*", "note": ""},
+    {"id": "N2-07", "rule": "Н2", "severity": "review", "lang": "en", "where": ["files", "commit"], "re": "\\breverse[- ]?engineer\\w*", "note": "наблюдение своего устройства (М2) и отрицание — допустимо"},
+    {"id": "N2-08", "rule": "Н2", "severity": "review", "lang": "any", "where": ["files", "commit", "paths"], "re": "\\b(?:jadx|apktool|dex2jar|smali|baksmali|ghidra|ida ?pro|hex-?rays|radare2|r2pipe|rizin|jeb|frida|dnspy|ilspy|x64dbg|ollydbg|binwalk)\\b", "note": "инструменты разбора; для СВОЕГО кода допустимо"},
+    {"id": "N2-09", "rule": "Н2", "severity": "review", "lang": "ru", "where": ["files", "commit"], "re": "(?:взят\\w*|получен\\w*|извлеч\\w*) из (?:прошивк\\w*|образа|бинарник\\w*|приложени\\w* изготовител\\w*|\\.apk|\\.exe|\\.dll)", "note": ""},
+    {"id": "N2-10", "rule": "Н2", "severity": "review", "lang": "en", "where": ["files", "commit"], "re": "\\b(?:taken|extracted|obtained|recovered|lifted) from (?:the )?(?:firmware|binary|apk|vendor app|official app|dll|exe)\\b", "note": ""},
+
+    {"id": "N5-01", "rule": "Н5", "severity": "block", "lang": "ru", "where": ["files", "commit", "paths"], "re": "(?:рас|де)шифр\\w* (?:прошивк\\w*|образ\\w*|загрузчик\\w*|firmware)", "note": "«расшифровка сокращений» не ловится"},
+    {"id": "N5-02", "rule": "Н5", "severity": "block", "lang": "ru", "where": ["files", "commit"], "re": "(?:обход\\w*|отключ\\w*|сня\\w*|сним\\w*|удал\\w*) (?:проверк\\w* )?(?:защит\\w*|шифрован\\w*|лицензи\\w*|активаци\\w*|drm|подпис\\w*)", "note": "«удалить подпись в письме» — разобрать вручную; «граница «протокол / обход защиты»» (название нормы) не ловится", "unless": "(?:граница|/)\\W{0,3}(?:\\w+\\W{1,3})?$", "unless_mode": "before"},
+    {"id": "N5-03", "rule": "Н5", "severity": "block", "lang": "ru", "where": ["files", "commit", "paths"], "re": "(?<![\\w-])(?:взлом\\w*|кряк\\w*|крэк\\w*|кейген\\w*)|таблетк\\w* для|ключ\\w* активаци\\w*", "note": ""},
+    {"id": "N5-04", "rule": "Н5", "severity": "block", "lang": "ru", "where": ["files", "commit"], "re": "ключ\\w* (?:шифрован\\w*|расшифр\\w*) (?:прошивк\\w*|изготовител\\w*|производител\\w*)|(?:извлеч|достал|добыл)\\w* ключ\\w*", "note": ""},
+    {"id": "N5-05", "rule": "Н5", "severity": "block", "lang": "en", "where": ["files", "commit", "paths"], "re": "\\bdecrypt\\w* (?:the )?(?:firmware|image|bootloader|update)|\\bfirmware decrypt\\w*", "note": ""},
+    {"id": "N5-06", "rule": "Н5", "severity": "block", "lang": "en", "where": ["files", "commit"], "re": "\\b(?:bypass\\w*|circumvent\\w*|defeat\\w*) (?:the )?(?:drm|copy ?protection|licen[cs]e check|licensing|activation|signature check|secure boot|readout protection|encryption)\\b", "note": ""},
+    {"id": "N5-06r", "rule": "Н5", "severity": "review", "lang": "en", "where": ["files", "commit"], "re": "\\b(?:disabl\\w*|remov\\w*|unlock\\w*) (?:the )?(?:drm|copy ?protection|licen[cs]e check|activation|signature check|secure boot|readout protection|bootloader)\\b", "note": "«disable the encryption warning» не ловится; «unlock the bootloader» своего устройства — разобрать"},
+    {"id": "N5-07", "rule": "Н5", "severity": "block", "lang": "en", "where": ["files", "commit", "paths"], "re": "\\b(?:keygen|warez|nulled|license ?key ?generator|activation ?patch)\\b", "note": ""},
+    {"id": "N5-07r", "rule": "Н5", "severity": "review", "lang": "en", "where": ["files", "commit", "paths"], "re": "\\bcrack(?:ed|s|ing)?\\b(?!-?(?:detect|width|growth|propagation|length))|\\bjailbreak\\w*", "note": "«crack» в смысле трещины — разобрать"},
+    {"id": "N5-08", "rule": "Н5", "severity": "review", "lang": "any", "where": ["files", "commit"], "re": "\\breadout protection\\b|\\b(?:swd|jtag) unlock\\b|\\bglitch(?:ing)? (?:attack|the)\\b|\\bfault injection\\b|глитч\\w*", "note": "снятие защиты чтения МК"},
+    {"id": "N5-09", "rule": "Н5", "severity": "block", "lang": "en", "where": ["files", "commit"], "re": "\\bextract\\w* (?:the )?(?:aes |encryption |decryption |private |signing |firmware )key\\b|\\bdump\\w* (?:the )?(?:aes |encryption |private )keys?\\b", "note": ""},
+
+    {"id": "N3-01", "rule": "Н3", "severity": "block", "lang": "ru", "where": ["files"], "re": "все права (?:защищены|сохранены)", "note": "в своём LICENSE/README и в дословных текстах чужих лицензий — понижается до разбора", "unless_path": "^(?:LICENSE|COPYING|README|NOTICE|THIRD_PARTY_NOTICES)(?:\\.(?:md|txt|rst))?$|^LICENSES/[^/]+$"},
+    {"id": "N3-02", "rule": "Н3", "severity": "block", "lang": "en", "where": ["files"], "re": "\\ball rights reserved\\b", "note": "то же", "unless_path": "^(?:LICENSE|COPYING|README|NOTICE|THIRD_PARTY_NOTICES)(?:\\.(?:md|txt|rst))?$|^LICENSES/[^/]+$"},
+    {"id": "N3-03", "rule": "Н3", "severity": "block", "lang": "ru", "where": ["files"], "re": "не для (?:распространени|публикаци|печати)\\w*|копирование запрещено|перепечатка запрещена", "note": ""},
+    {"id": "N3-04", "rule": "Н3", "severity": "review", "lang": "en", "where": ["files"], "re": "\\bnot for (?:distribution|redistribution|publication|resale)\\b|\\bdo not (?:distribute|copy)\\b|\\bunauthori[sz]ed (?:copying|reproduction|distribution)\\b", "note": ""},
+    {"id": "N3-05", "rule": "Н3", "severity": "review", "lang": "any", "where": ["files"], "re": "\\b(?:elsevier|springer|wiley|taylor & francis|ieee xplore|sciencedirect|sage publications|oxford university press|cambridge university press|acs publications|iop publishing)\\b", "note": "ссылка/DOI — допустимо, копия — нет (О5)"},
+    {"id": "N3-06", "rule": "Н3", "severity": "review", "lang": "ru", "where": ["files"], "re": "ГОСТ Р? ?\\d|\\bISO \\d{3,5}|\\bIEC \\d{3,5}|СанПиН|Методические указания|\\bМУ \\d", "note": "ссылка — допустимо; текст стандарта или журнала — нет"},
+    {"id": "N3-07", "rule": "Н4", "severity": "review", "lang": "any", "where": ["files", "paths"], "re": "©|\\(c\\) ?(?:19|20)\\d\\d|copyright ?(?:19|20)\\d\\d", "note": "чей копирайт? свой — допустимо"},
+
+    {"id": "N9-01", "rule": "Н9", "severity": "block", "lang": "ru", "where": ["files", "commit"], "re": "коммерческ\\w* тайн\\w*|для служебного пользования|\\bДСП\\b|(?<![\\w-])(?:строго )?секретно(?![\\w-])|не подлежит разглашению|\\bпо NDA\\b|соглашени\\w* о неразглашени\\w*", "note": ""},
+    {"id": "N9-01r", "rule": "Н9", "severity": "review", "lang": "ru", "where": ["files", "commit"], "re": "конфиденциальн\\w*", "note": "«политика конфиденциальности» своей страницы — допустимо"},
+    {"id": "N9-02", "rule": "Н9", "severity": "block", "lang": "en", "where": ["files", "commit"], "re": "\\b(?:confidential|trade secret|internal use only|under nda|nda required|restricted distribution)\\b|\\bleaked (?:source|code|firmware|documents?)\\b", "note": ""},
+    {"id": "N9-02r", "rule": "Н9", "severity": "review", "lang": "en", "where": ["files", "commit"], "re": "\\bproprietary\\b|\\bNDA\\b", "note": "«proprietary protocol of our own device» — допустимо"},
+    {"id": "N9-05", "rule": "Н9", "severity": "block", "lang": "ru", "where": ["files", "commit"], "re": "(?:утёкш|утекш|слит)\\w* (?:исходник|код|прошивк|документ)\\w*", "note": ""},
+    {"id": "N9-03", "rule": "Н9", "severity": "review", "lang": "ru", "where": ["files", "commit"], "re": "ваш\\w* (?:ТЗ|техническ\\w+ задани\\w*|схем\\w*|чертеж\\w*|чертёж\\w*)|по договору №|заказчик\\w*|техническ\\w+ задани\\w+", "note": "материалы заказчика — с письменного согласия"},
+    {"id": "N9-04", "rule": "Н9", "severity": "review", "lang": "en", "where": ["files", "commit"], "re": "\\b(?:customer|client)'?s? (?:spec|specification|requirements|drawing|data)\\b|\\bper (?:the )?contract\\b", "note": ""},
+
+    {"id": "N6-01", "rule": "Н6", "severity": "block", "lang": "any", "where": ["files", "commit"], "re": "\\b[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\\.[A-Za-z0-9-]+)*\\.[A-Za-z]{2,}\\b", "note": "e-mail; copyright-строки в текстах чужих лицензий обязательны — в LICENSE/NOTICE понижается до разбора", "unless": "@users\\.noreply\\.github\\.com$|@example\\.(?:com|org|net)$|^noreply@(?:github|anthropic)\\.com$", "unless_mode": "match", "unless_path": "^(?:LICENSE|COPYING|NOTICE|THIRD_PARTY_NOTICES)(?:\\.(?:md|txt))?$|^LICENSES/[^/]+$"},
+    {"id": "N6-02", "rule": "Н6", "severity": "block", "lang": "any", "where": ["files", "commit"], "re": "(?<![\\w.+])(?:\\+7[\\s(-]*\\d{3}[\\s)-]*\\d{3}[\\s-]*\\d{2}[\\s-]*\\d{2}|8[\\s(-]+\\d{3}[\\s)-]+\\d{3}[\\s-]+\\d{2}[\\s-]+\\d{2})(?![\\d.])", "note": "телефон РФ; «8» — только с разделителями (цифры внутри чисел не ловятся)"},
+    {"id": "N6-03", "rule": "Н6", "severity": "review", "lang": "any", "where": ["files", "commit"], "re": "\\b(?:[0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}\\b", "note": "MAC", "unless": "^(?:AA:BB:CC:DD:EE:FF|00:11:22:33:44:55|12:34:56:78:9A:BC|FF:FF:FF:FF:FF:FF|00:00:00:00:00:00)$", "unless_mode": "match"},
+    {"id": "N6-03b", "rule": "Н6", "severity": "review", "lang": "any", "where": ["files", "commit"], "re": "\\bMAC\\W{0,3}[0-9A-Fa-f]{12}\\b", "note": "MAC слитно"},
+    {"id": "N6-04", "rule": "Н6", "severity": "block", "lang": "ru", "where": ["files", "commit"], "re": "паспорт\\w*\\W{0,12}\\d{2}\\s?\\d{2}\\s?\\d{6}\\b|паспорт\\w* (?:серии|серия|№)|\\bСНИЛС\\W{0,3}\\d|\\bИНН\\s*\\d{12}\\b", "note": "ИНН 10 цифр (юрлица) — допустимо"},
+    {"id": "N6-04r", "rule": "Н6", "severity": "review", "lang": "ru", "where": ["files", "commit"], "re": "дата рождения|д\\.\\s?р\\.\\s?\\d{2}\\.\\d{2}\\.\\d{4}", "note": ""},
+    {"id": "N6-05", "rule": "Н6", "severity": "review", "lang": "ru", "where": ["files", "commit"], "re": "(?<!\\w)(?:ул\\.|улица|пр-т|проспект|кв\\.\\s?\\d+)(?!\\w)", "note": "адрес; адрес юрлица из открытого реестра — допустимо"},
+    {"id": "N6-06", "rule": "Н6", "severity": "review", "lang": "any", "where": ["files", "commit"], "re": "(?:\\blat\\w*|\\blon\\w*|\\bgps\\b|координат\\w*|широт\\w*|долгот\\w*)\\W{0,20}-?\\d{1,3}\\.\\d{4,}", "note": "координаты (только с подписью; голые числовые массивы дают шум)"},
+    {"id": "N6-07", "rule": "Н6", "severity": "review", "lang": "any", "where": ["files", "commit"], "re": "\\bIMEI\\b|\\bSN[-: ]?\\d{5,}|серийн\\w* номер\\w*\\s*[:№]?\\s*\\w{5,}", "note": "серийный номер своего устройства — идентификатор владельца"},
+    {"id": "N6-08", "rule": "Н6", "severity": "review", "lang": "en", "where": ["files", "commit"], "re": "\\b(?:date of birth|passport (?:no|number)|social security|home address)\\b", "note": ""},
+
+    {"id": "N7-01", "rule": "Н7", "severity": "block", "lang": "any", "where": ["files", "commit"], "re": "-----BEGIN (?:RSA |EC |OPENSSH |DSA |PGP )?PRIVATE KEY-----|\\bgh[pousr]_[A-Za-z0-9]{30,}|\\bAKIA[0-9A-Z]{16}\\b|\\bsk-[A-Za-z0-9]{20,}|\\bxox[baprs]-[A-Za-z0-9-]{10,}", "note": "страховка; основной секрет-скан — отдельным инструментом"},
+    {"id": "N7-02", "rule": "Н7", "severity": "review", "lang": "any", "where": ["files", "commit"], "re": "(?:password|passwd|pwd|пароль|token|secret|api[_-]?key)\\s*[:=]\\s*['\\\"]?[^\\s'\\\"]{6,}", "note": ""},
+
+    {"id": "N8-01", "rule": "Н8", "severity": "review", "lang": "ru", "where": ["files", "commit"], "re": "(?<!\\w)(?:врёт|врет|врут|лжёт|лжет|обманыва\\w*|мошенни\\w*|жулик\\w*|фальсифиц\\w*|подделыва\\w*|шарлатан\\w*|халтур\\w*)", "note": "только факт с данными, нейтрально"},
+    {"id": "N8-02", "rule": "Н8", "severity": "review", "lang": "en", "where": ["files", "commit"], "re": "\\b(?:lies|lying|liar|scam\\w*|fraud\\w*|cheat\\w*|falsif\\w*|rip-?off|snake oil)\\b", "note": ""},
+
+    {"id": "IN-01", "rule": "внутр.", "severity": "block", "lang": "ru", "where": ["files", "commit", "paths"], "re": "_interchat|SESSION-STATE|\\bконтур\\w* (?:Ревизор|Бухгалтерия|Исполнитель|Разработка|LLM)|\\bРевизор-агент\\w*", "note": "внутреннее устройство ИИ-контуров; имена ролей — примеры, впишите свои (и имя личной рабочей папки); «контур тока» не ловится; в .gitignore — понижается до разбора", "unless_path": "^(?:.*/)?\\.gitignore$"},
+    {"id": "IN-02", "rule": "внутр.", "severity": "block", "lang": "any", "where": ["files", "commit"], "re": "[A-Za-z]:\\\\Users\\\\(?![<%$\\{]|\\.\\.\\.|USERNAME|user\\\\|Public\\\\|your)|[A-Za-z]:\\\\GoogleDrive|[A-Za-z]:\\\\OneDrive|/home/[a-z_][a-z0-9_-]*/|/Users/[A-Za-z]", "note": "локальные абсолютные пути"},
+    {"id": "IN-03", "rule": "внутр.", "severity": "review", "lang": "any", "where": ["files", "commit"], "re": "\\b(?:192\\.168|10\\.\\d{1,3}|172\\.(?:1[6-9]|2\\d|3[01]))\\.\\d{1,3}\\.\\d{1,3}\\b", "note": "адреса домашней сети; адрес по умолчанию из документации продукта — допустимо"},
+    {"id": "N10-01", "rule": "Н10", "severity": "block", "lang": "any", "where": ["files", "commit"], "re": "🔒LOCAL|D-scrub", "note": "метки закрытых скиллов"},
+
+    {"id": "N12-01", "rule": "Н12", "severity": "block", "lang": "en", "where": ["files", "commit", "paths"], "re": "\\b(?:0-?day|zero-?day|weaponi[sz]ed|shellcode)\\b", "note": ""},
+    {"id": "N12-02", "rule": "Н12", "severity": "review", "lang": "en", "where": ["files", "commit", "paths"], "re": "\\b(?:exploit\\w*|proof[- ]of[- ]concept|PoC|payload|remote code execution|RCE|privilege escalation)\\b", "note": "после исправления — допустимо (О9)"},
+    {"id": "N12-03", "rule": "Н12", "severity": "block", "lang": "ru", "where": ["files", "commit"], "re": "(?:готов\\w*|рабоч\\w*|боев\\w*) эксплойт\\w*|эксплойт\\w* (?:для|к|под) (?:уязвимост|устройств|прибор|прошивк|сервер|сайт)\\w*|уязвимост\\w* (?:не исправлен\\w*|без исправлени\\w*|нулевого дня)", "note": "упоминание эксплойтов в модели угроз — не ловится (N12-04)"},
+    {"id": "N12-04", "rule": "Н12", "severity": "review", "lang": "ru", "where": ["files", "commit"], "re": "эксплойт\\w*|несанкционированн\\w* доступ\\w*", "note": ""},
+
+    {"id": "M4-01", "rule": "М4/О1", "severity": "review", "lang": "any", "where": ["files"], "re": "\\b(?:GPL-?[23]\\.0(?:-only|-or-later)?|AGPL|LGPL|SSPL|PolyForm|Non-?Commercial|CC[- ]BY-NC|CC[- ]BY-ND|Commons Clause|BUSL|Elastic License)\\b", "note": "совместимость и условия распространения", "unless_path": "^(?:LICENSE|COPYING|NOTICE|THIRD_PARTY_NOTICES)(?:\\.(?:md|txt))?$|^LICENSES/[^/]+$"},
+    {"id": "M4-02", "rule": "М4/О1", "severity": "review", "lang": "any", "where": ["paths"], "re": "(?:^|/)(?:vendor|third[_-]?party|external|deps)/", "note": "чужой код — LICENSE и NOTICE рядом"},
+
+    {"id": "M6-01", "rule": "М6/О2", "severity": "review", "lang": "ru", "where": ["files", "commit"], "re": "официальн\\w* (?:приложени\\w*|клиент\\w*|прошивк\\w*|драйвер\\w*|поддержк\\w*|партн\\w*)|одобрен\\w* (?:изготовител|производител)\\w*|сертифицирован\\w*", "note": "", "unless": "(?<!\\w)(?:не|ни|без|неофициальн\\w*)(?!\\w)(?:\\W+\\w+){0,6}\\W+$", "unless_mode": "before"},
+    {"id": "M6-02", "rule": "М6/О2", "severity": "review", "lang": "en", "where": ["files", "commit"], "re": "\\b(?:official (?:app|client|firmware|driver|partner)|endorsed by|approved by|certified by|authori[sz]ed by|in partnership with)\\b", "note": "", "unless": "\\b(?:not|nor|neither|never|unofficial)\\b(?:\\W+\\w+){0,7}\\W+$", "unless_mode": "before"},
+    {"id": "M6-03", "rule": "Н15", "severity": "review", "lang": "any", "where": ["files"], "re": "[®™]", "note": "чужие знаки — только описательно, без логотипов"},
+
+    {"id": "O4-01", "rule": "О4", "severity": "review", "lang": "ru", "where": ["files"], "re": "средств\\w* измерени\\w*|поверен\\w*|поверк\\w*|метрологическ\\w* (?:аттестац|характеристик)\\w*|внесен\\w* в (?:Госреестр|реестр СИ)", "note": "метрологические заявления — только с основанием", "unless": "не является средством измерений, прошедшим поверку", "unless_mode": "line"},
+    {"id": "O4-02", "rule": "О4", "severity": "review", "lang": "en", "where": ["files"], "re": "\\b(?:calibrated|certified (?:accuracy|instrument)|metrolog\\w+ (?:approved|certified)|measuring instrument)\\b", "note": "", "unless": "not a verified measuring instrument", "unless_mode": "line"},
+
+    {"id": "N15-01", "rule": "Н15", "severity": "review", "lang": "any", "where": ["files", "commit", "paths"], "re": "\\b(?:ExampleSoft|ПримерСофт|AcmeSuite)\\b|\\.(?:exfmt1|exfmt2)\\b", "note": "данные и форматы изготовителей с ограничительной лицензией; названия и расширения вымышленные — впишите свои"},
+    {"id": "N15-02", "rule": "Н15", "severity": "review", "lang": "ru", "where": ["files", "commit"], "re": "(?:выгрузк\\w*|извлечен\\w*|скопирован\\w*) из (?:баз\\w*|библиотек\\w*|справочник\\w*)", "note": "база данных — право изготовителя (ГК 1334)"},
+
+    {"id": "N1-01", "rule": "Н1", "severity": "block", "lang": "any", "where": ["paths"], "re": "\\.(?:apk|xapk|ipa|dfu|hex|bin|img|elf|fw|dll|so|exe|msi|cab|chm)$", "note": "чужие — нельзя; свои сборки — перечислить в README и THIRD_PARTY_NOTICES"},
+    {"id": "N1-02", "rule": "Н3", "severity": "review", "lang": "any", "where": ["paths"], "re": "\\.(?:pdf|docx?|xlsx?|pptx?|djvu|epub)$", "note": "документ: чей?"},
+    {"id": "N1-04", "rule": "Н1", "severity": "review", "lang": "any", "where": ["paths"], "re": "\\.(?:zip|7z|rar|tar|tgz|gz|xz|bz2|zst)$", "note": "архив: содержимое проверить отдельно"},
+    {"id": "N11-01", "rule": "Н11", "severity": "block", "lang": "any", "where": ["paths"], "re": "\\.(?:pcap|pcapng|pklg|cap|btsnoop|etl)(?:\\.gz)?$|(?:^|/)btsnoop[^/]*\\.log$", "note": "сырые трассы обмена; короткий обезличенный фрагмент — текстом, не файлом"},
+    {"id": "N11-02", "rule": "Н11", "severity": "review", "lang": "any", "where": ["paths"], "re": "\\.(?:log|sqlite|db)$|(?:^|/)(?:dumps?|traces?)/", "note": ""}
+  ],
+  "required": [
+    {"id": "O2-REQ", "rule": "О2", "where": "первый абзац README.md (и README.en.md)", "re": "неофициальн\\w+ проект|не связан\\w* с|unofficial project|not affiliated with", "when": "упомянут чужой продукт или изготовитель (vendors, М6-, Н15-)"},
+    {"id": "O1-REQ", "rule": "О1", "where": "корень репозитория", "re": "^(?:LICENSE|LICENSE\\.md|LICENSE\\.txt|COPYING)$", "when": "всегда"},
+    {"id": "O3-REQ", "rule": "О3", "where": "docs/PROVENANCE.md", "re": "^docs/PROVENANCE\\.md$", "when": "проект изучает чужое устройство, формат или протокол"}
+  ],
+  "vendors": ["Acme", "ExampleCorp", "Пример-Техника", "Contoso"]
+}
