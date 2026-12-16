@@ -43,10 +43,12 @@ don't break a rule silently:
    unblocked. Checkable artifact: on a bulk input, the turn's tool log shows a script call, a
    local-model call, or a subagent dispatch — processing such input without one is a violation.
    **An imperative names the result, not the executor.** "Prepare the release" means "get the
-   release prepared": for a release or a feature, post the list task → executor and dispatch the
-   production work before your first edit or build. Doing it all yourself takes an explicit
-   "do it yourself" from the operator; it does not lift the code-size gate. Checkable artifact:
-   the task list plus at least one production dispatch (verification-only calls don't count).
+   release prepared": for a release or a feature with production work above the do-it-yourself
+   thresholds (§4), post the list task → executor before your first edit or build and dispatch
+   that work. Doing it all yourself takes an explicit "do it yourself" from the user; it does not
+   lift the code-size gate. Checkable artifact: the task list plus at least one production
+   hand-off — a local-model call, a subagent, or a task letter. Verification-only calls and
+   acknowledgements don't count.
 4. **Large downloads are the human's job.** Don't start a download larger than ~500 MB yourself
    (installers, ML model weights, GPU builds of frameworks, toolkits); your part is to determine
    what is needed and hand over the link, the command, and the destination. Stop a started
