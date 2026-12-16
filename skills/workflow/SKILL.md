@@ -557,6 +557,13 @@ Orchestrator must answer with: running-agent count + ETA, what blocks
 - Sleeping/polling instead of waiting for the notification
 - *"Wait while I check on agent X"* — use `TaskGet`/`TaskOutput` inline (ms)
 
+### Reading the operator's command
+
+An imperative ("prepare the release") names the result, not the executor. For a release or a feature
+the orchestrator first posts the task list (task → executor) and dispatches the production work, and keeps decisions,
+acceptance and reports. Doing everything itself needs an explicit "do it yourself". Verification-only subagents and
+acknowledgement letters are not dispatch. Code-size gates stay in force either way.
+
 ## Scalable role multiplicity
 
 Role _types_ in `workflow.yaml` are not a hard cap on running agents — the
